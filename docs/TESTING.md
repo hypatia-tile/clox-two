@@ -29,6 +29,11 @@ across refactors.
 
 ## Benchmarks
 
+**Policy:** keep the custom harness for now (see
+[FAQ — Criterion vs custom](FAQ.md#criterion-or-google-benchmark-vs-the-custom-bench_runner)).
+Do not pull Criterion / Google Benchmark into the C tree unless we start
+microbenchmarking VM internals with statistical gates.
+
 | Kind | Path | What it measures |
 |------|------|------------------|
 | In-process | `bench/bench_runner` | `clock()` around `interpret()` (no process spawn) |
