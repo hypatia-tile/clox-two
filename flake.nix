@@ -13,7 +13,7 @@
         # Clang 18 accepts -std=c23; GCC 13 still exposes c2x to Meson.
         # https://mesonbuild.com/Reference-manual_returned_compiler.html
         clangStdenv = pkgs.clangStdenv;
-        # Lean 4.35 from the same nixpkgs pin as formal/lean-toolchain.
+        # Lean from nixos-24.11 (v4.10.0); keep in sync with formal/lean-toolchain.
         leanPkgs = [ pkgs.lean4 ];
         nativeBuildInputs = with pkgs; [
           meson
