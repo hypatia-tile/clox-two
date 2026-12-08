@@ -10,9 +10,12 @@ Conventions for humans and coding agents working in this repository.
 
 ```bash
 nix develop -c sh -c 'meson setup build && meson compile -C build && meson test -C build'
+nix develop -c bash -lc 'cd formal && lake build'   # Lean model (Phase 0+)
 ```
 
 Without Nix: `CC=clang meson setup build && meson compile -C build && meson test -C build`.
+Lean: use the flake shell (pinned v4.10.0) or a matching Elan toolchain — see
+`docs/formal/README.md`.
 
 ## Architecture (do not regress)
 

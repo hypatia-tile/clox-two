@@ -1,0 +1,6 @@
+name = "Clox"
+version = "0.1.0"
+defaultTargets = ["Clox"]
+
+[[lean_lib]]
+name = "Clox"

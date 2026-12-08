@@ -315,12 +315,22 @@ When moving from plan → code, do **only Phase 0 + Phase 1**:
 
 Do **not** start Resolve/VM proofs in the same PR.
 
-## 10. Open decisions (resolve before Phase 0 lands)
+## 10. Open decisions
 
-1. **Lean version pin:** stable release via `elan` vs nixpkgs `lean4` only.
-2. **Monorepo vs submodule:** recommend monorepo `formal/` (simpler CI).
-3. **Big-step-only until S3?** Recommended yes.
-4. **Print trace representation:** `List Value` vs pretty strings (prefer
-   structured `Value` then render for smoke).
-5. **Parser in Lean?** Recommend **no** until Phase 4; hand-build ASTs in Lean
-   and treat C parser as separately tested.
+Resolved at Phase 0 (see also `docs/formal/README.md`):
+
+1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
+   in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
+2. **Monorepo vs submodule:** monorepo `formal/`.
+3. **Big-step-only until S3?** **Yes** (`Clox.Eval.evalStyle`).
+4. **Print trace representation:** deferred to Phase 2; prefer structured
+   `Value` then render for smoke.
+5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
+   C parser stays separately tested.
+
+## 11. Phase log
+
+| Phase | Status | Notes |
+|-------|--------|-------|
+| 0 | Done (scaffold) | Lake + flake Lean; empty modules |
+| 1+ | Not started | |
