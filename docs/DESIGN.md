@@ -52,6 +52,7 @@ Useful background (not assumed knowledge here):
 | Topic | Book clox | clox-two |
 |-------|-----------|----------|
 | Compiler | Single-pass | AST → resolve → emit |
+| Scanner / VM | File-scope globals | Explicit **`Scanner*`** / **`VM*`** (see [FAQ](FAQ.md)) |
 | C standard | C99-ish | **C23** (`nullptr`, `typeof` where helpful) |
 | Build | Make | **Meson** |
 | Environment | ad hoc | **Nix flake** |
@@ -61,12 +62,17 @@ Useful background (not assumed knowledge here):
 
 Keep ownership boring so readers can audit leaks by eye:
 
+- Callers pass an explicit **`VM*`** into runtime / GC allocation (`reallocate`,
+  `new_*`, chunk writes, tables). There is no program-lifetime global `VM`.
 - The **VM** owns all heap `Obj*` values and the open-upvalue list.
 - The **compiler** owns the AST for the duration of one `compile()` call,
-  then frees it after emission (or on error).
+  then frees it after emission (or on error). AST nodes use a separate
+  non-GC allocator (`ast_alloc.h`), not `reallocate(VM*, …)`.
 - **Chunks** are owned by `ObjFunction` objects once compilation finishes.
 - Strings are interned in the VM’s string table; equal contents share one
   `ObjString`.
+- During emit, `vm->compiler` holds the in-flight `EmitFun` list head so the
+  GC can mark half-built functions; it is `nullptr` outside `compile()`.
 
 ## Error handling
 
@@ -100,3 +106,4 @@ heap. The emitter therefore records `class_is_local` up front.
 - Meson: [Meson C project tutorial](https://mesonbuild.com/Tutorial.html)
 - Nix flakes: [Nix flakes](https://nix.dev/concepts/flakes.html)
 - C23 overview: [C23 feature summary (cppreference)](https://en.cppreference.com/w/c/23)
+- Repo conventions: [AGENTS.md](../AGENTS.md), [FAQ.md](FAQ.md)

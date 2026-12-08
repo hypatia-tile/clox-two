@@ -4,15 +4,15 @@
 #include "table.h"
 #include "vm.h"
 
-#define ALLOCATE_OBJ(type, object_type) \
-  ((type*)allocate_object(sizeof(type), object_type))
+#define ALLOCATE_OBJ(vm, type, object_type) \
+  ((type*)allocate_object((vm), sizeof(type), object_type))
 
-static Obj* allocate_object(size_t size, ObjType type) {
-  Obj* object = (Obj*)reallocate(nullptr, 0, size);
+static Obj* allocate_object(VM* vm, size_t size, ObjType type) {
+  Obj* object = (Obj*)reallocate(vm, nullptr, 0, size);
   object->type = type;
   object->is_marked = false;
-  object->next = vm.objects;
-  vm.objects = object;
+  object->next = vm->objects;
+  vm->objects = object;
 
 #ifdef DEBUG_LOG_GC
   printf("%p allocate %zu for %d\n", (void*)object, size, type);
@@ -21,35 +21,35 @@ static Obj* allocate_object(size_t size, ObjType type) {
   return object;
 }
 
-ObjBoundMethod* new_bound_method(Value receiver, ObjClosure* method) {
-  ObjBoundMethod* bound = ALLOCATE_OBJ(ObjBoundMethod, OBJ_BOUND_METHOD);
+ObjBoundMethod* new_bound_method(VM* vm, Value receiver, ObjClosure* method) {
+  ObjBoundMethod* bound = ALLOCATE_OBJ(vm, ObjBoundMethod, OBJ_BOUND_METHOD);
   bound->receiver = receiver;
   bound->method = method;
   return bound;
 }
 
-ObjClass* new_class(ObjString* name) {
-  ObjClass* klass = ALLOCATE_OBJ(ObjClass, OBJ_CLASS);
+ObjClass* new_class(VM* vm, ObjString* name) {
+  ObjClass* klass = ALLOCATE_OBJ(vm, ObjClass, OBJ_CLASS);
   klass->name = name;
   init_table(&klass->methods);
   return klass;
 }
 
-ObjClosure* new_closure(ObjFunction* function) {
-  ObjUpvalue** upvalues = ALLOCATE(ObjUpvalue*, function->upvalue_count);
+ObjClosure* new_closure(VM* vm, ObjFunction* function) {
+  ObjUpvalue** upvalues = ALLOCATE(vm, ObjUpvalue*, function->upvalue_count);
   for (int i = 0; i < function->upvalue_count; i++) {
     upvalues[i] = nullptr;
   }
 
-  ObjClosure* closure = ALLOCATE_OBJ(ObjClosure, OBJ_CLOSURE);
+  ObjClosure* closure = ALLOCATE_OBJ(vm, ObjClosure, OBJ_CLOSURE);
   closure->function = function;
   closure->upvalues = upvalues;
   closure->upvalue_count = function->upvalue_count;
   return closure;
 }
 
-ObjFunction* new_function(void) {
-  ObjFunction* function = ALLOCATE_OBJ(ObjFunction, OBJ_FUNCTION);
+ObjFunction* new_function(VM* vm) {
+  ObjFunction* function = ALLOCATE_OBJ(vm, ObjFunction, OBJ_FUNCTION);
   function->arity = 0;
   function->upvalue_count = 0;
   function->name = nullptr;
@@ -57,27 +57,28 @@ ObjFunction* new_function(void) {
   return function;
 }
 
-ObjInstance* new_instance(ObjClass* klass) {
-  ObjInstance* instance = ALLOCATE_OBJ(ObjInstance, OBJ_INSTANCE);
+ObjInstance* new_instance(VM* vm, ObjClass* klass) {
+  ObjInstance* instance = ALLOCATE_OBJ(vm, ObjInstance, OBJ_INSTANCE);
   instance->klass = klass;
   init_table(&instance->fields);
   return instance;
 }
 
-ObjNative* new_native(NativeFn function) {
-  ObjNative* native = ALLOCATE_OBJ(ObjNative, OBJ_NATIVE);
+ObjNative* new_native(VM* vm, NativeFn function) {
+  ObjNative* native = ALLOCATE_OBJ(vm, ObjNative, OBJ_NATIVE);
   native->function = function;
   return native;
 }
 
-static ObjString* allocate_string(char* chars, int length, uint32_t hash) {
-  ObjString* string = ALLOCATE_OBJ(ObjString, OBJ_STRING);
+static ObjString* allocate_string(VM* vm, char* chars, int length,
+                                  uint32_t hash) {
+  ObjString* string = ALLOCATE_OBJ(vm, ObjString, OBJ_STRING);
   string->length = length;
   string->chars = chars;
   string->hash = hash;
-  push(OBJ_VAL(string));
-  table_set(&vm.strings, string, NIL_VAL);
-  pop();
+  push(vm, OBJ_VAL(string));
+  table_set(vm, &vm->strings, string, NIL_VAL);
+  pop(vm);
   return string;
 }
 
@@ -91,31 +92,31 @@ static uint32_t hash_string(const char* key, int length) {
   return hash;
 }
 
-ObjString* take_string(char* chars, int length) {
+ObjString* take_string(VM* vm, char* chars, int length) {
   uint32_t hash = hash_string(chars, length);
-  ObjString* interned = table_find_string(&vm.strings, chars, length, hash);
+  ObjString* interned = table_find_string(&vm->strings, chars, length, hash);
   if (interned != nullptr) {
-    FREE_ARRAY(char, chars, length + 1);
+    FREE_ARRAY(vm, char, chars, length + 1);
     return interned;
   }
-  return allocate_string(chars, length, hash);
+  return allocate_string(vm, chars, length, hash);
 }
 
-ObjString* copy_string(const char* chars, int length) {
+ObjString* copy_string(VM* vm, const char* chars, int length) {
   uint32_t hash = hash_string(chars, length);
-  ObjString* interned = table_find_string(&vm.strings, chars, length, hash);
+  ObjString* interned = table_find_string(&vm->strings, chars, length, hash);
   if (interned != nullptr) {
     return interned;
   }
 
-  char* heap_chars = ALLOCATE(char, length + 1);
+  char* heap_chars = ALLOCATE(vm, char, length + 1);
   memcpy(heap_chars, chars, (size_t)length);
   heap_chars[length] = '\0';
-  return allocate_string(heap_chars, length, hash);
+  return allocate_string(vm, heap_chars, length, hash);
 }
 
-ObjUpvalue* new_upvalue(Value* slot) {
-  ObjUpvalue* upvalue = ALLOCATE_OBJ(ObjUpvalue, OBJ_UPVALUE);
+ObjUpvalue* new_upvalue(VM* vm, Value* slot) {
+  ObjUpvalue* upvalue = ALLOCATE_OBJ(vm, ObjUpvalue, OBJ_UPVALUE);
   upvalue->location = slot;
   upvalue->closed = NIL_VAL;
   upvalue->next = nullptr;

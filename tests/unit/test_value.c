@@ -15,7 +15,8 @@ static void expect(bool cond, const char* label) {
 }
 
 int main(void) {
-  init_vm();
+  VM vm;
+  init_vm(&vm);
 
   expect(values_equal(NUMBER_VAL(1.5), NUMBER_VAL(1.5)), "number equal");
   expect(!values_equal(NUMBER_VAL(1.0), NUMBER_VAL(2.0)), "number unequal");
@@ -25,12 +26,12 @@ int main(void) {
 
   ValueArray array;
   init_value_array(&array);
-  write_value_array(&array, NUMBER_VAL(42));
+  write_value_array(&vm, &array, NUMBER_VAL(42));
   expect(array.count == 1, "array count");
   expect(AS_NUMBER(array.values[0]) == 42, "array value");
-  free_value_array(&array);
+  free_value_array(&vm, &array);
 
-  free_vm();
+  free_vm(&vm);
 
   if (failures != 0) {
     return 1;

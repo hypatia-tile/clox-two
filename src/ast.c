@@ -1,9 +1,9 @@
 #include "ast.h"
 
-#include "memory.h"
+#include "ast_alloc.h"
 
 Expr* ast_new_expr(ExprType type, int line) {
-  Expr* expr = ALLOCATE(Expr, 1);
+  Expr* expr = AST_ALLOCATE(Expr, 1);
   memset(expr, 0, sizeof(Expr));
   expr->type = type;
   expr->line = line;
@@ -13,7 +13,7 @@ Expr* ast_new_expr(ExprType type, int line) {
 }
 
 Stmt* ast_new_stmt(StmtType type, int line) {
-  Stmt* stmt = ALLOCATE(Stmt, 1);
+  Stmt* stmt = AST_ALLOCATE(Stmt, 1);
   memset(stmt, 0, sizeof(Stmt));
   stmt->type = type;
   stmt->line = line;
@@ -35,7 +35,7 @@ void ast_free_expr(Expr* expr) {
       for (int i = 0; i < expr->as.call.arg_count; i++) {
         ast_free_expr(expr->as.call.args[i]);
       }
-      FREE_ARRAY(Expr*, expr->as.call.args, expr->as.call.arg_count);
+      AST_FREE_ARRAY(Expr*, expr->as.call.args, expr->as.call.arg_count);
       break;
     case EXPR_GET:
       ast_free_expr(expr->as.get.object);
@@ -65,7 +65,7 @@ void ast_free_expr(Expr* expr) {
       break;
   }
 
-  FREE(Expr, expr);
+  AST_FREE(Expr, expr);
 }
 
 void ast_free_stmt(Stmt* stmt) {
@@ -78,24 +78,24 @@ void ast_free_stmt(Stmt* stmt) {
       for (int i = 0; i < stmt->as.block.count; i++) {
         ast_free_stmt(stmt->as.block.statements[i]);
       }
-      FREE_ARRAY(Stmt*, stmt->as.block.statements, stmt->as.block.count);
+      AST_FREE_ARRAY(Stmt*, stmt->as.block.statements, stmt->as.block.count);
       break;
     case STMT_CLASS:
       ast_free_expr(stmt->as.class_.superclass);
       for (int i = 0; i < stmt->as.class_.method_count; i++) {
         ast_free_stmt(stmt->as.class_.methods[i]);
       }
-      FREE_ARRAY(Stmt*, stmt->as.class_.methods, stmt->as.class_.method_count);
+      AST_FREE_ARRAY(Stmt*, stmt->as.class_.methods, stmt->as.class_.method_count);
       break;
     case STMT_EXPRESSION:
       ast_free_expr(stmt->as.expression.expression);
       break;
     case STMT_FUNCTION:
-      FREE_ARRAY(Token, stmt->as.function.params, stmt->as.function.param_count);
+      AST_FREE_ARRAY(Token, stmt->as.function.params, stmt->as.function.param_count);
       for (int i = 0; i < stmt->as.function.body_count; i++) {
         ast_free_stmt(stmt->as.function.body[i]);
       }
-      FREE_ARRAY(Stmt*, stmt->as.function.body, stmt->as.function.body_count);
+      AST_FREE_ARRAY(Stmt*, stmt->as.function.body, stmt->as.function.body_count);
       break;
     case STMT_IF:
       ast_free_expr(stmt->as.if_.condition);
@@ -117,7 +117,7 @@ void ast_free_stmt(Stmt* stmt) {
       break;
   }
 
-  FREE(Stmt, stmt);
+  AST_FREE(Stmt, stmt);
 }
 
 void ast_free_program(AstProgram* program) {
@@ -127,7 +127,7 @@ void ast_free_program(AstProgram* program) {
   for (int i = 0; i < program->count; i++) {
     ast_free_stmt(program->statements[i]);
   }
-  FREE_ARRAY(Stmt*, program->statements, program->capacity);
+  AST_FREE_ARRAY(Stmt*, program->statements, program->capacity);
   program->statements = nullptr;
   program->count = 0;
   program->capacity = 0;

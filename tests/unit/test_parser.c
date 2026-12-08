@@ -2,8 +2,6 @@
 
 #include <stdio.h>
 
-#include "vm.h"
-
 static int failures = 0;
 
 static void expect(bool cond, const char* label) {
@@ -14,8 +12,6 @@ static void expect(bool cond, const char* label) {
 }
 
 int main(void) {
-  init_vm();
-
   AstProgram program = {0};
   expect(parse("print 1 + 2;", &program), "parse ok");
   expect(program.count == 1, "one stmt");
@@ -31,8 +27,6 @@ int main(void) {
   expect(program.statements[0]->type == STMT_FUNCTION, "fun stmt");
   expect(program.statements[0]->as.function.param_count == 2, "params");
   ast_free_program(&program);
-
-  free_vm();
 
   if (failures != 0) {
     return 1;

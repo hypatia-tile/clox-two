@@ -30,6 +30,7 @@ clox_inc = include_directories('src')
 
 clox_sources = files(
   'src/ast.c',
+  'src/ast_alloc.c',
   'src/chunk.c',
   'src/compiler.c',
   'src/debug.c',

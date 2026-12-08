@@ -1,85 +1,77 @@
 #include "scanner.h"
 
-typedef struct {
-  const char* start;
-  const char* current;
-  int line;
-} Scanner;
-
-static Scanner scanner;
-
-void init_scanner(const char* source) {
-  scanner.start = source;
-  scanner.current = source;
-  scanner.line = 1;
+void init_scanner(Scanner* scanner, const char* source) {
+  scanner->start = source;
+  scanner->current = source;
+  scanner->line = 1;
 }
 
-static bool is_at_end(void) {
-  return *scanner.current == '\0';
+static bool is_at_end(const Scanner* scanner) {
+  return *scanner->current == '\0';
 }
 
-static char advance(void) {
-  scanner.current++;
-  return scanner.current[-1];
+static char advance(Scanner* scanner) {
+  scanner->current++;
+  return scanner->current[-1];
 }
 
-static char peek(void) {
-  return *scanner.current;
+static char peek(const Scanner* scanner) {
+  return *scanner->current;
 }
 
-static char peek_next(void) {
-  if (is_at_end()) {
+static char peek_next(const Scanner* scanner) {
+  if (is_at_end(scanner)) {
     return '\0';
   }
-  return scanner.current[1];
+  return scanner->current[1];
 }
 
-static bool match(char expected) {
-  if (is_at_end()) {
+static bool match(Scanner* scanner, char expected) {
+  if (is_at_end(scanner)) {
     return false;
   }
-  if (*scanner.current != expected) {
+  if (*scanner->current != expected) {
     return false;
   }
-  scanner.current++;
+  scanner->current++;
   return true;
 }
 
-static Token make_token(TokenType type) {
+static Token make_token(const Scanner* scanner, TokenType type) {
   Token token;
   token.type = type;
-  token.start = scanner.start;
-  token.length = (int)(scanner.current - scanner.start);
-  token.line = scanner.line;
+  token.start = scanner->start;
+  token.length = (int)(scanner->current - scanner->start);
+  token.line = scanner->line;
   return token;
 }
 
-static Token error_token(const char* message) {
+static Token error_token(const Scanner* scanner, const char* message) {
   Token token;
   token.type = TOKEN_ERROR;
   token.start = message;
   token.length = (int)strlen(message);
-  token.line = scanner.line;
+  token.line = scanner->line;
   return token;
 }
 
-static void skip_whitespace(void) {
+static void skip_whitespace(Scanner* scanner) {
   for (;;) {
-    char c = peek();
+    char c = peek(scanner);
     switch (c) {
       case ' ':
       case '\r':
       case '\t':
-        advance();
+        advance(scanner);
         break;
       case '\n':
-        scanner.line++;
-        advance();
+        scanner->line++;
+        advance(scanner);
         break;
       case '/':
-        if (peek_next() == '/') {
-          while (peek() != '\n' && !is_at_end()) {
-            advance();
+        if (peek_next(scanner) == '/') {
+          while (peek(scanner) != '\n' && !is_at_end(scanner)) {
+            advance(scanner);
           }
         } else {
           return;
@@ -91,61 +83,61 @@ static void skip_whitespace(void) {
   }
 }
 
-static TokenType check_keyword(int start, int length, const char* rest,
-                               TokenType type) {
-  if (scanner.current - scanner.start == start + length &&
-      memcmp(scanner.start + start, rest, (size_t)length) == 0) {
+static TokenType check_keyword(const Scanner* scanner, int start, int length,
+                               const char* rest, TokenType type) {
+  if (scanner->current - scanner->start == start + length &&
+      memcmp(scanner->start + start, rest, (size_t)length) == 0) {
     return type;
   }
   return TOKEN_IDENTIFIER;
 }
 
-static TokenType identifier_type(void) {
-  switch (scanner.start[0]) {
+static TokenType identifier_type(const Scanner* scanner) {
+  switch (scanner->start[0]) {
     case 'a':
-      return check_keyword(1, 2, "nd", TOKEN_AND);
+      return check_keyword(scanner, 1, 2, "nd", TOKEN_AND);
     case 'c':
-      return check_keyword(1, 4, "lass", TOKEN_CLASS);
+      return check_keyword(scanner, 1, 4, "lass", TOKEN_CLASS);
     case 'e':
-      return check_keyword(1, 3, "lse", TOKEN_ELSE);
+      return check_keyword(scanner, 1, 3, "lse", TOKEN_ELSE);
     case 'f':
-      if (scanner.current - scanner.start > 1) {
-        switch (scanner.start[1]) {
+      if (scanner->current - scanner->start > 1) {
+        switch (scanner->start[1]) {
           case 'a':
-            return check_keyword(2, 3, "lse", TOKEN_FALSE);
+            return check_keyword(scanner, 2, 3, "lse", TOKEN_FALSE);
           case 'o':
-            return check_keyword(2, 1, "r", TOKEN_FOR);
+            return check_keyword(scanner, 2, 1, "r", TOKEN_FOR);
           case 'u':
-            return check_keyword(2, 1, "n", TOKEN_FUN);
+            return check_keyword(scanner, 2, 1, "n", TOKEN_FUN);
         }
       }
       break;
     case 'i':
-      return check_keyword(1, 1, "f", TOKEN_IF);
+      return check_keyword(scanner, 1, 1, "f", TOKEN_IF);
     case 'n':
-      return check_keyword(1, 2, "il", TOKEN_NIL);
+      return check_keyword(scanner, 1, 2, "il", TOKEN_NIL);
     case 'o':
-      return check_keyword(1, 1, "r", TOKEN_OR);
+      return check_keyword(scanner, 1, 1, "r", TOKEN_OR);
     case 'p':
-      return check_keyword(1, 4, "rint", TOKEN_PRINT);
+      return check_keyword(scanner, 1, 4, "rint", TOKEN_PRINT);
     case 'r':
-      return check_keyword(1, 5, "eturn", TOKEN_RETURN);
+      return check_keyword(scanner, 1, 5, "eturn", TOKEN_RETURN);
     case 's':
-      return check_keyword(1, 4, "uper", TOKEN_SUPER);
+      return check_keyword(scanner, 1, 4, "uper", TOKEN_SUPER);
     case 't':
-      if (scanner.current - scanner.start > 1) {
-        switch (scanner.start[1]) {
+      if (scanner->current - scanner->start > 1) {
+        switch (scanner->start[1]) {
           case 'h':
-            return check_keyword(2, 2, "is", TOKEN_THIS);
+            return check_keyword(scanner, 2, 2, "is", TOKEN_THIS);
           case 'r':
-            return check_keyword(2, 2, "ue", TOKEN_TRUE);
+            return check_keyword(scanner, 2, 2, "ue", TOKEN_TRUE);
         }
       }
       break;
     case 'v':
-      return check_keyword(1, 2, "ar", TOKEN_VAR);
+      return check_keyword(scanner, 1, 2, "ar", TOKEN_VAR);
     case 'w':
-      return check_keyword(1, 4, "hile", TOKEN_WHILE);
+      return check_keyword(scanner, 1, 4, "hile", TOKEN_WHILE);
   }
 
   return TOKEN_IDENTIFIER;
@@ -159,94 +151,98 @@ static bool is_alpha(char c) {
   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
 
-static Token identifier(void) {
-  while (is_alpha(peek()) || is_digit(peek())) {
-    advance();
+static Token identifier(Scanner* scanner) {
+  while (is_alpha(peek(scanner)) || is_digit(peek(scanner))) {
+    advance(scanner);
   }
-  return make_token(identifier_type());
+  return make_token(scanner, identifier_type(scanner));
 }
 
-static Token number(void) {
-  while (is_digit(peek())) {
-    advance();
+static Token number(Scanner* scanner) {
+  while (is_digit(peek(scanner))) {
+    advance(scanner);
   }
 
-  if (peek() == '.' && is_digit(peek_next())) {
-    advance();
-    while (is_digit(peek())) {
-      advance();
+  if (peek(scanner) == '.' && is_digit(peek_next(scanner))) {
+    advance(scanner);
+    while (is_digit(peek(scanner))) {
+      advance(scanner);
     }
   }
 
-  return make_token(TOKEN_NUMBER);
+  return make_token(scanner, TOKEN_NUMBER);
 }
 
-static Token string(void) {
-  while (peek() != '"' && !is_at_end()) {
-    if (peek() == '\n') {
-      scanner.line++;
+static Token string(Scanner* scanner) {
+  while (peek(scanner) != '"' && !is_at_end(scanner)) {
+    if (peek(scanner) == '\n') {
+      scanner->line++;
     }
-    advance();
+    advance(scanner);
   }
 
-  if (is_at_end()) {
-    return error_token("Unterminated string.");
+  if (is_at_end(scanner)) {
+    return error_token(scanner, "Unterminated string.");
   }
 
-  advance(); // closing quote
-  return make_token(TOKEN_STRING);
+  advance(scanner);
+  return make_token(scanner, TOKEN_STRING);
 }
 
-Token scan_token(void) {
-  skip_whitespace();
-  scanner.start = scanner.current;
+Token scan_token(Scanner* scanner) {
+  skip_whitespace(scanner);
+  scanner->start = scanner->current;
 
-  if (is_at_end()) {
-    return make_token(TOKEN_EOF);
+  if (is_at_end(scanner)) {
+    return make_token(scanner, TOKEN_EOF);
   }
 
-  char c = advance();
+  char c = advance(scanner);
   if (is_alpha(c)) {
-    return identifier();
+    return identifier(scanner);
   }
   if (is_digit(c)) {
-    return number();
+    return number(scanner);
   }
 
   switch (c) {
     case '(':
-      return make_token(TOKEN_LEFT_PAREN);
+      return make_token(scanner, TOKEN_LEFT_PAREN);
     case ')':
-      return make_token(TOKEN_RIGHT_PAREN);
+      return make_token(scanner, TOKEN_RIGHT_PAREN);
     case '{':
-      return make_token(TOKEN_LEFT_BRACE);
+      return make_token(scanner, TOKEN_LEFT_BRACE);
     case '}':
-      return make_token(TOKEN_RIGHT_BRACE);
+      return make_token(scanner, TOKEN_RIGHT_BRACE);
     case ';':
-      return make_token(TOKEN_SEMICOLON);
+      return make_token(scanner, TOKEN_SEMICOLON);
     case ',':
-      return make_token(TOKEN_COMMA);
+      return make_token(scanner, TOKEN_COMMA);
     case '.':
-      return make_token(TOKEN_DOT);
+      return make_token(scanner, TOKEN_DOT);
     case '-':
-      return make_token(TOKEN_MINUS);
+      return make_token(scanner, TOKEN_MINUS);
     case '+':
-      return make_token(TOKEN_PLUS);
+      return make_token(scanner, TOKEN_PLUS);
     case '/':
-      return make_token(TOKEN_SLASH);
+      return make_token(scanner, TOKEN_SLASH);
     case '*':
-      return make_token(TOKEN_STAR);
+      return make_token(scanner, TOKEN_STAR);
     case '!':
-      return make_token(match('=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
+      return make_token(scanner,
+                       match(scanner, '=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
     case '=':
-      return make_token(match('=') ? TOKEN_EQUAL_EQUAL : TOKEN_EQUAL);
+      return make_token(scanner,
+                       match(scanner, '=') ? TOKEN_EQUAL_EQUAL : TOKEN_EQUAL);
     case '<':
-      return make_token(match('=') ? TOKEN_LESS_EQUAL : TOKEN_LESS);
+      return make_token(scanner,
+                       match(scanner, '=') ? TOKEN_LESS_EQUAL : TOKEN_LESS);
     case '>':
-      return make_token(match('=') ? TOKEN_GREATER_EQUAL : TOKEN_GREATER);
+      return make_token(scanner, match(scanner, '=') ? TOKEN_GREATER_EQUAL
+                                                     : TOKEN_GREATER);
     case '"':
-      return string();
+      return string(scanner);
   }
 
-  return error_token("Unexpected character.");
+  return error_token(scanner, "Unexpected character.");
 }

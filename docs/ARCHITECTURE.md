@@ -32,25 +32,30 @@ source text
 | Module | Role |
 |--------|------|
 | `common.h` | Shared includes, `DEBUG_*` toggles, `UINT8_COUNT` |
-| `memory` | `reallocate`, GC entry points |
-| `value` / `object` | Runtime values and heap objects |
+| `memory` | `reallocate(VM*, …)`, GC entry points |
+| `ast_alloc` | Non-GC `malloc` helpers for AST / parse-time arrays |
+| `value` / `object` | Runtime values and heap objects (`new_*(VM*, …)`) |
 | `table` | Open-addressed hash map (strings → values / intern) |
 | `chunk` | Bytecode + constant pool + line info |
-| `scanner` | Hand-written lexer |
-| `ast` (in `parser.h`) | Expression / statement node types |
+| `scanner` | Hand-written lexer (`Scanner*` session, no global) |
+| `ast` | Expression / statement node types |
 | `parser` | Recursive-descent + Pratt parser → AST |
 | `resolve` | Scope analysis; fills `ResolveInfo` on variable nodes |
-| `compiler` | AST → bytecode |
-| `vm` | Execute chunks; manage stack, frames, GC |
+| `compiler` | AST → bytecode (`compile(VM*, source)`) |
+| `vm` | Execute chunks; manage stack, frames, GC (`VM*` everywhere) |
 | `debug` | Disassembler |
+
+Pointer style: pass `Scanner*` / `VM*` explicitly rather than file-scope
+globals (see `docs/FAQ.md`). Headers forward-declare `VM` where needed to
+avoid include cycles.
 
 ## Call pipeline
 
-`interpret(source)` in `vm.c`:
+`interpret(vm, source)` in `vm.c`:
 
-1. `compile(source)` → `ObjFunction*`
+1. `compile(vm, source)` → `ObjFunction*`
 2. Wrap in a closure, push call frame
-3. `run()` until return / error
+3. `run(vm)` until return / error
 
 ## Testing
 

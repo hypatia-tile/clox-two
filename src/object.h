@@ -6,6 +6,8 @@
 #include "table.h"
 #include "value.h"
 
+typedef struct VM VM;
+
 typedef enum {
   OBJ_BOUND_METHOD,
   OBJ_CLASS,
@@ -100,15 +102,15 @@ static inline bool is_obj_type(Value value, ObjType type) {
   return IS_OBJ(value) && AS_OBJ(value)->type == type;
 }
 
-ObjBoundMethod* new_bound_method(Value receiver, ObjClosure* method);
-ObjClass* new_class(ObjString* name);
-ObjClosure* new_closure(ObjFunction* function);
-ObjFunction* new_function(void);
-ObjInstance* new_instance(ObjClass* klass);
-ObjNative* new_native(NativeFn function);
-ObjString* take_string(char* chars, int length);
-ObjString* copy_string(const char* chars, int length);
-ObjUpvalue* new_upvalue(Value* slot);
+ObjBoundMethod* new_bound_method(VM* vm, Value receiver, ObjClosure* method);
+ObjClass* new_class(VM* vm, ObjString* name);
+ObjClosure* new_closure(VM* vm, ObjFunction* function);
+ObjFunction* new_function(VM* vm);
+ObjInstance* new_instance(VM* vm, ObjClass* klass);
+ObjNative* new_native(VM* vm, NativeFn function);
+ObjString* take_string(VM* vm, char* chars, int length);
+ObjString* copy_string(VM* vm, const char* chars, int length);
+ObjUpvalue* new_upvalue(VM* vm, Value* slot);
 void print_object(Value value);
 
 #endif // CLOX_OBJECT_H

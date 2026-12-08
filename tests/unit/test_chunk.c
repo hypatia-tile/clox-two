@@ -14,22 +14,23 @@ static void expect(bool cond, const char* label) {
 }
 
 int main(void) {
-  init_vm();
+  VM vm;
+  init_vm(&vm);
 
   Chunk chunk;
   init_chunk(&chunk);
-  int constant = add_constant(&chunk, NUMBER_VAL(1.2));
-  write_chunk(&chunk, OP_CONSTANT, 123);
-  write_chunk(&chunk, (uint8_t)constant, 123);
-  write_chunk(&chunk, OP_RETURN, 123);
+  int constant = add_constant(&vm, &chunk, NUMBER_VAL(1.2));
+  write_chunk(&vm, &chunk, OP_CONSTANT, 123);
+  write_chunk(&vm, &chunk, (uint8_t)constant, 123);
+  write_chunk(&vm, &chunk, OP_RETURN, 123);
 
   expect(chunk.count == 3, "chunk count");
   expect(chunk.code[0] == OP_CONSTANT, "opcode");
   expect(chunk.lines[0] == 123, "line");
   expect(chunk.constants.count == 1, "constants");
 
-  free_chunk(&chunk);
-  free_vm();
+  free_chunk(&vm, &chunk);
+  free_vm(&vm);
 
   if (failures != 0) {
     return 1;

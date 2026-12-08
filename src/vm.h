@@ -15,7 +15,7 @@ typedef struct {
   Value* slots;
 } CallFrame;
 
-typedef struct {
+typedef struct VM {
   CallFrame frames[FRAMES_MAX];
   int frame_count;
 
@@ -34,6 +34,9 @@ typedef struct {
   int gray_count;
   int gray_capacity;
   Obj** gray_stack;
+
+  // EmitFun* head while compile() runs; nullptr otherwise. Used by GC.
+  void* compiler;
 } VM;
 
 typedef enum {
@@ -42,12 +45,10 @@ typedef enum {
   INTERPRET_RUNTIME_ERROR,
 } InterpretResult;
 
-extern VM vm;
-
-void init_vm(void);
-void free_vm(void);
-InterpretResult interpret(const char* source);
-void push(Value value);
-Value pop(void);
+void init_vm(VM* vm);
+void free_vm(VM* vm);
+InterpretResult interpret(VM* vm, const char* source);
+void push(VM* vm, Value value);
+Value pop(VM* vm);
 
 #endif // CLOX_VM_H

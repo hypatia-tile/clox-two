@@ -3,7 +3,6 @@
 #include <stdio.h>
 
 #include "parser.h"
-#include "vm.h"
 
 static int failures = 0;
 
@@ -15,8 +14,6 @@ static void expect(bool cond, const char* label) {
 }
 
 int main(void) {
-  init_vm();
-
   AstProgram program = {0};
   expect(parse("{ var a = 1; print a; }", &program), "parse");
   expect(resolve(&program), "resolve");
@@ -36,8 +33,6 @@ int main(void) {
              RESOLVE_GLOBAL,
          "global kind");
   ast_free_program(&program);
-
-  free_vm();
 
   if (failures != 0) {
     return 1;
