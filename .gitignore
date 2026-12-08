@@ -1,6 +1,7 @@
 # Meson
 /build/
 /build-*/
+/build-nix/
 /.meson/
 
 # Editor / OS
