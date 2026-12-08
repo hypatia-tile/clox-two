@@ -1,0 +1,326 @@
+# Formalization plan (Lean 4)
+
+Plan only — no Lean code in this document’s scope until Phase 0 is approved.
+Goal: use Lean to specify **evaluation** and **compilation** semantics aligned with
+clox-two’s passes, prove preservation between stages, and use that model as a
+**specification / oracle** that helps validate the C implementation.
+
+Related C pipeline: [ARCHITECTURE.md](../ARCHITECTURE.md), [DESIGN.md](../DESIGN.md).
+
+## 1. What we are (and are not) verifying
+
+### In scope
+
+| Artifact | Role |
+|----------|------|
+| Lean AST | Mirror of `src/ast.h` (idealized; no `Token*` / allocator noise) |
+| Eval semantics | Reference meaning of programs (big-step and/or small-step) |
+| Resolve semantics | Pass “annotate bindings” as a pure function on ASTs |
+| Emit semantics | Resolved AST → bytecode (`Chunk` model) |
+| VM semantics | Small-step (or fueled big-step) on bytecode |
+| Preservation theorems | e.g. `vm(emit(resolve(p))) ≈ eval(p)` on a defined subset |
+| Conformance bridge | Shared fixtures: Lean oracle vs C smoke / differential tests |
+
+### Out of scope (until much later, if ever)
+
+- Machine-checked proof that the **C source** implements the Lean model
+  (that needs a C semantics / VST-style stack; different project scale).
+- GC correctness, NaN boxing, OS I/O, `clock` native beyond a stub.
+- Full Lox on day one (classes, closures, `super` come in late phases).
+- Replacing Meson tests — Lean **supplements** them.
+
+**Working stance:** Lean owns the *spec*. C owns the *product*. We prove facts
+about the spec and continuously check that C agrees on fixtures.
+
+Useful background (not assumed):
+
+- [Operational semantics](https://en.wikipedia.org/wiki/Operational_semantics)
+- [Compiler correctness](https://en.wikipedia.org/wiki/Compiler_correctness)
+- Lean 4 ports of Leroy-style tutorials, e.g.
+  [focs-lab/compiler-verification-tutorial](https://github.com/focs-lab/compiler-verification-tutorial)
+
+## 2. Semantic layers ↔ clox-two passes
+
+Keep Lean stages isomorphic to the C pipeline so theorems map to files.
+
+```
+ source text          (C: scanner — optional in Lean; may start from AST)
+      │
+      ▼
+ ┌─────────┐
+ │  AST    │   Lean: Syntax.lean   ↔  src/ast.h, parser output
+ └────┬────┘
+      │  eval ──────────────────────────────►  “source truth”
+      │                                         (Eval.lean)
+      ▼
+ ┌─────────┐
+ │ resolve │   Lean: Resolve.lean  ↔  src/resolve.c
+ └────┬────┘     theorem: resolve preserves eval (on success)
+      ▼
+ ┌─────────┐
+ │  emit   │   Lean: Emit.lean     ↔  src/compiler.c
+ └────┬────┘
+      ▼
+ ┌─────────┐
+ │   VM    │   Lean: VM.lean       ↔  src/vm.c (idealized, no GC)
+ └─────────┘     theorem: emit+VM = eval ∘ resolve⁻¹ / eval
+```
+
+Pass-level obligations (target shape; exact statements evolve):
+
+1. **Parse (optional early):** if we model a parser, `parse` is trusted or
+   tested, not necessarily proved correct against an English grammar.
+2. **Eval:** `Eval.big : Stmt → Env → Result` (and/or small-step).
+3. **Resolve:** `resolve : Ast → Except Error ResolvedAst`  
+   - *Soundness:* successful resolve does not change meaning under eval.  
+   - *Progress/diagnostics:* ill-scoped programs fail resolve (selected rules).
+4. **Emit + VM:** `compile = emit ∘ resolve`  
+   - *Preservation:* if `resolve p = ok rp` and `eval p = ok v/trace`, then
+     `run (emit rp) = ok v/trace` (same observations).
+
+“Observations” for Lox: primarily the **print trace** (list of values), plus
+termination vs runtime error. Pure expressions can use returned values.
+
+## 3. Language subsets (gates)
+
+Each phase freezes a **Lox subset**. C smoke tests and Lean examples share the
+same subset. Do not advance the subset until the phase’s theorems (or agreed
+`sorry`-budget) and conformance checks are green.
+
+| Gate | Features |
+|------|----------|
+| **S0** | Literals, arithmetic/comparison, unary `!`/`-`, grouping |
+| **S1** | `print`, expression stmts, globals `var` / assign |
+| **S2** | Blocks, locals, shadowing, resolve slots |
+| **S3** | `if` / `while` / desugared `for`, logical `and`/`or` |
+| **S4** | Functions, calls, `return` (no closures yet) |
+| **S5** | Closures + upvalues |
+| **S6** | Classes, methods, `this` |
+| **S7** | Inheritance, `super` |
+
+Mapping to C: existing `tests/smoke/*` already span S0–S7; formal work starts
+at S0–S2 and grows.
+
+## 4. Phased roadmap
+
+### Phase 0 — Scaffolding (tooling only)
+
+**Deliverables**
+
+- `formal/` Lake package (Lean 4), wired into Nix flake (`lean4` / `elan`).
+- `docs/formal/README.md`: how to `lake build`, CI sketch.
+- Empty module tree: `Clox.Syntax`, `Clox.Eval`, … with module docs.
+- Decision recorded: **big-step for eval (S0–S3)**; introduce small-step when
+  loops/divergence proofs need it (standard Leroy pattern).
+
+**Exit criteria:** `lake build` in `nix develop`; no proofs required.
+
+**Effort shape:** small (repo + flake); no C changes required.
+
+---
+
+### Phase 1 — S0 expressions: eval + stack machine + `compile_correct`
+
+Classic “expression compiler” slice (see Lean compiler capstone tutorials).
+
+**Deliverables**
+
+- Inductive `Expr` (subset of AST).
+- `eval : Expr → Value`.
+- Stack `Instr` + `run`.
+- `compile : Expr → List Instr`.
+- Theorem: `run (compile e) s = eval e :: s` (or equivalent).
+
+**Helps C how:** oracle for arithmetic/expr bytecode; can differentially test
+`OP_CONSTANT` / binary ops via extracted expectations or shared fixtures.
+
+**Exit criteria:** theorem with no `sorry`; a few `#eval` examples matching
+smoke `arith.lox` results.
+
+---
+
+### Phase 2 — S1–S2 statements + environments
+
+**Deliverables**
+
+- `Stmt` + environment (name → value for globals; later slot environments).
+- Big-step `exec` producing `(Env × Trace)`.
+- Theorems: congruence / substitution lemmas as needed; example scripts proved
+  by `native_decide` / simplification where feasible.
+
+**Helps C how:** reference for `print` traces and global/local variable
+semantics before bytecode enters.
+
+**Exit criteria:** Lean can execute S2 programs to a trace; traces documented
+alongside `tests/smoke/vars.lox`.
+
+---
+
+### Phase 3 — Resolve pass (S2 focus)
+
+**Deliverables**
+
+- `ResolvedExpr` / binding info isomorphic to `ResolveInfo`
+  (`local` / `upvalue` / `global` + index).
+- `resolve` function + error type (self-init, duplicate local, …).
+- Theorems (start small):
+  - Successful resolve + eval-on-resolved ≡ eval-on-unresolved (via erasure).
+  - Selected “bad” programs: `resolve` fails.
+
+**Helps C how:** pin down `src/resolve.c` obligations; bugs like wrong slot
+indices become theorem/fixture failures.
+
+**Exit criteria:** resolve soundness for S2; error cases covered by Lean tests
+*and* mirrored in `tests/unit/test_resolve.c` / smoke where applicable.
+
+---
+
+### Phase 4 — Emit + VM for S2–S3 (bytecode preservation)
+
+**Deliverables**
+
+- Idealized `Chunk` / opcodes (subset of `chunk.h`).
+- `emit : ResolvedStmt → Chunk`.
+- VM small-step or fueled interpreter.
+- Main theorem (S2 or S3):  
+  `eval p = ok t → run (emit (resolve! p)) = ok t`.
+
+**Helps C how:** this is the core “compiler correctness” claim for the
+two-pass design; guides `compiler.c` / `vm.c` refactors.
+
+**Exit criteria:** preservation for the gated subset; divergence/`while`
+handled via fuel or separate “terminating programs” hypothesis initially.
+
+---
+
+### Phase 5 — S4 functions (no closures)
+
+**Deliverables**
+
+- Function values, call frames in both eval and VM models.
+- Extend resolve/emit/preservation.
+
+**Exit criteria:** `functions.lox`-like traces match; call arity errors modeled.
+
+---
+
+### Phase 6 — S5 closures / upvalues
+
+**Deliverables**
+
+- Explicit upvalue graphs in Lean (easier than C pointers).
+- Resolve upvalue indices + VM `OP_CLOSURE` / `OP_GET_UPVALUE` model.
+- Preservation under a clear ownership story (no GC: values are pure/persistent
+  in the math model).
+
+**Exit criteria:** closure smoke parity; document intentional GC abstraction
+gap in FAQ.
+
+---
+
+### Phase 7 — S6–S7 classes
+
+**Deliverables**
+
+- Objects as finite maps; method lookup; `this` / `super` binding rules
+  matching resolve+VM.
+- Preservation on a trimmed class subset first (`classes.lox` core).
+
+**Exit criteria:** method / inheritance traces match C; remaining Lox corners
+listed as known gaps.
+
+---
+
+### Phase 8 — Conformance bridge (ongoing from Phase 2)
+
+Not a single bang; thicken over time:
+
+1. **Shared fixtures:** JSON or line-oriented “program → expected trace”
+   generated from Lean (`lake exe` / `#eval`) and checked by C harness.
+2. **Subset tags:** each fixture declares `S2`, `S4`, … so C and Lean filter.
+3. **Optional:** serialize C disassembly / constant pools for Lean to typecheck
+   against emit (heavier; defer until Phase 4 is stable).
+
+**Exit criteria:** CI job runs `lake build` + fixture export + C differential
+on the gated subset.
+
+## 5. Suggested repository layout
+
+```
+formal/                         # Lake package root
+  lakefile.lean
+  lean-toolchain
+  Clox/
+    Syntax.lean                 # AST
+    Value.lean
+    Eval.lean                   # evaluation semantics
+    Resolve.lean                # pass 2a
+    Chunk.lean / VM.lean        # bytecode + machine
+    Emit.lean                   # pass 2b
+    Compile.lean                # resolve ≫ emit
+    Proofs/
+      ExprCompile.lean          # Phase 1
+      ResolveSound.lean         # Phase 3
+      Preserve.lean             # Phase 4+
+    Conformance/
+      Fixtures.lean
+docs/formal/
+  PLAN.md                       # this file
+  README.md                     # Phase 0
+flake.nix                       # + lean4 / elan for formal shell or overlay
+```
+
+C tree stays authoritative for the shipping VM; `formal/` must not import C.
+
+## 6. Proof methodology (defaults)
+
+| Topic | Default choice | Why |
+|-------|----------------|-----|
+| Eval (early) | Big-step | Matches “script runs to trace”; easy induction for compile proofs |
+| Eval (loops/divergence) | Add small-step + simulation later | Leroy-style terminating + diverging theorems |
+| VM | Small-step / fueled `run` | Matches `vm.c` loop; fuel avoids nontermination in Lean |
+| Values | Pure inductive (`nil`, `bool`, `num`, `string`, later closures) | No GC in the math model |
+| Errors | `Except` / sum types | Mirror compile vs runtime split |
+| `sorry` policy | Allowed only at phase boundaries, listed in PR; removed before gate closes | Keeps momentum without fake certainty |
+
+## 7. How this helps the C implementation (concrete)
+
+1. **Spec ambiguity → Lean definition.** Disputes about Lox edge cases become
+   “what does `Eval` say?” then adjust C or Lean deliberately.
+2. **Resolve/emit refactors.** Preservation theorems break when slot numbering
+   or jump patching drifts — earlier than subtle smoke failures.
+3. **Oracle fixtures.** Lean-produced traces become expected outputs for new
+   smoke tests (especially error paths hard to assert in C alone).
+4. **Benchmark-safe refactors.** Semantic gates (formal + smoke) separate
+   “same meaning” from “faster” (see [TESTING.md](../TESTING.md)).
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Scope explosion (full Lox) | Hard subset gates S0…S7; prove before growing |
+| Closures / mutation / GC | Pure values in Lean; document abstraction gap |
+| Divergence | Fuel or terminating-program hypotheses until Phase 4+ |
+| Tooling drift (Lean versions) | Pin `lean-toolchain`; Nix flake input |
+| Dual maintenance (C AST ↔ Lean AST) | Keep Lean AST close to `ast.h`; conformance fixtures |
+| False confidence | Never claim “C verified”; claim “model proved + C matches fixtures” |
+
+## 9. Proposed first implementation slice (after plan approval)
+
+When moving from plan → code, do **only Phase 0 + Phase 1**:
+
+1. Add `formal/` Lake project + flake hooks.
+2. Prove expression `compile_correct` for S0.
+3. Add 2–3 shared numeric fixtures consumed by an existing or tiny C test.
+
+Do **not** start Resolve/VM proofs in the same PR.
+
+## 10. Open decisions (resolve before Phase 0 lands)
+
+1. **Lean version pin:** stable release via `elan` vs nixpkgs `lean4` only.
+2. **Monorepo vs submodule:** recommend monorepo `formal/` (simpler CI).
+3. **Big-step-only until S3?** Recommended yes.
+4. **Print trace representation:** `List Value` vs pretty strings (prefer
+   structured `Value` then render for smoke).
+5. **Parser in Lean?** Recommend **no** until Phase 4; hand-build ASTs in Lean
+   and treat C parser as separately tested.
