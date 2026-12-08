@@ -7,19 +7,22 @@ Lean 4 model of clox-two. Roadmap: [PLAN.md](PLAN.md).
 | Phase | Focus | State |
 |-------|--------|-------|
 | 0 | Lake + Nix scaffold, module tree | done |
-| 1 | S0 expr eval + stack VM + `compile_correct` | done |
-| 2 | S1–S2 statements + environments | next |
+| 1 | S0 `Eval σ e v` Prop + stack VM + `compile_correct` | done |
+| 2 | S1–S2 statements + state-threading `Exec` | next |
 
-**Eval style:** big-step through subset gates S0–S3 (`Clox.Eval`).
+**Eval style:** big-step **Prop** carrying `State` (`Eval σ e v`), through S0–S3.
+`evalIn` / `eval` are executable oracles proved equivalent to the judgment.
 
-Phase 1 theorem (no `sorry`):
+Phase 1 theorems (no `sorry`):
 
 ```lean
-theorem compile_correct (e : Expr) (s : List Value) :
-    run (compile e) s = (eval e).map (fun v => v :: s)
+inductive Eval : State → Expr → Value → Prop
+theorem compile_preserves_eval {σ e v} (h : Eval σ e v) (s) :
+    run (compile e) s = some (v :: s)
 ```
 
-See `formal/Clox/Proofs/ExprCompile.lean`. Arithmetic smoke oracle lives in
+See `formal/Clox/Eval.lean`, `formal/Clox/State.lean`,
+`formal/Clox/Proofs/ExprCompile.lean`. Arithmetic smoke oracle:
 `formal/Clox/Conformance.lean` (matches `tests/smoke/arith.expected`).
 
 ## Build
@@ -51,8 +54,8 @@ formal/
   Clox.lean              # library root
   Clox/
     Syntax.lean          # S0 Expr AST + smoke examples
-    Value.lean
-    Eval.lean            # big-step eval
+    Value.lean / State.lean
+    Eval.lean            # Eval σ e v (Prop) + evalIn oracle
     Resolve.lean         # pass 2a (stub until Phase 3)
     Chunk.lean / VM.lean # Instr + stack run
     Emit.lean / Compile.lean

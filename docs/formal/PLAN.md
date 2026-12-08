@@ -72,7 +72,9 @@ Pass-level obligations (target shape; exact statements evolve):
 
 1. **Parse (optional early):** if we model a parser, `parse` is trusted or
    tested, not necessarily proved correct against an English grammar.
-2. **Eval:** `Eval.big : Stmt → Env → Result` (and/or small-step).
+2. **Eval:** inductive Prop `Eval σ e v` (`σ ⊢ e ⇓ v`) with explicit `State`;
+   statements later as `Exec σ s σ' t`. Executable `evalIn` is an oracle proved
+   equivalent to the judgment (and/or small-step when needed).
 3. **Resolve:** `resolve : Ast → Except Error ResolvedAst`  
    - *Soundness:* successful resolve does not change meaning under eval.  
    - *Progress/diagnostics:* ill-scoped programs fail resolve (selected rules).
@@ -127,12 +129,14 @@ Classic “expression compiler” slice (see Lean compiler capstone tutorials).
 
 **Deliverables**
 
-- Inductive `Expr` (subset of AST).
-- `eval : Expr → Option Value` (type errors / div-by-zero → `none`).
+- Inductive `Expr` (subset of AST) and `State` (env; extensible).
+- Primary semantics: inductive Prop `Eval σ e v` (`σ ⊢ e ⇓ v`).
+- Oracle: `evalIn σ e : Option Value`, with `Eval ↔ evalIn = some`.
 - Stack `Instr` + `run`.
 - `compile : Expr → List Instr`.
-- Theorem: `run (compile e) s = (eval e).map (· :: s)` in
-  `Clox.Proofs.ExprCompile` (no `sorry`).
+- Theorems in `Clox.Proofs.ExprCompile` (no `sorry`):
+  - `run (compile e) s = (evalIn σ e).map (· :: s)`
+  - `Eval σ e v → run (compile e) s = some (v :: s)`
 - Conformance: Lean `#eval` / `native_decide` fixtures aligned with
   `tests/smoke/arith.lox` (`3`, `11`, `9`).
 
@@ -148,8 +152,8 @@ smoke `arith.lox` results.
 
 **Deliverables**
 
-- `Stmt` + environment (name → value for globals; later slot environments).
-- Big-step `exec` producing `(Env × Trace)`.
+- `Stmt` + threading of `State` (globals first; later slot environments).
+- Big-step Prop `Exec σ stmt σ' trace` (and an `execIn` oracle).
 - Theorems: congruence / substitution lemmas as needed; example scripts proved
   by `native_decide` / simplification where feasible.
 
@@ -325,7 +329,8 @@ Resolved at Phase 0–1 (see also `docs/formal/README.md`):
 1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
    in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
 2. **Monorepo vs submodule:** monorepo `formal/`.
-3. **Big-step-only until S3?** **Yes** (`Clox.Eval` big-step for expressions).
+3. **Big-step-only until S3?** **Yes**. Form: inductive **Prop with `State`**
+   (`Eval σ e v`); total `evalIn` is derived oracle, not the definition of meaning.
 4. **Print trace representation:** deferred to Phase 2; prefer structured
    `Value` then render for smoke.
 5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
@@ -336,5 +341,5 @@ Resolved at Phase 0–1 (see also `docs/formal/README.md`):
 | Phase | Status | Notes |
 |-------|--------|-------|
 | 0 | Done | Lake + flake Lean; module tree |
-| 1 | Done | S0 `compile_correct`; arith.lox conformance |
+| 1 | Done | S0 `Eval σ e v` Prop + `compile_correct`; arith.lox |
 | 2+ | Not started | statements / environments next |
