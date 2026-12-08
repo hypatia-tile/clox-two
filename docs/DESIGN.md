@@ -76,6 +76,16 @@ Keep ownership boring so readers can audit leaks by eye:
 
 No `longjmp` in v1. Errors propagate with `bool` / status enums.
 
+## Emitter pitfall: class + superclass scopes
+
+When emitting a subclass, the compiler opens a synthetic scope for the
+`super` local *after* the class has been bound. Whether that binding is a
+**global** or a **local** must be decided from the scope depth *before*
+`super` is introduced. Using `scope_depth == 0` after `begin_scope()` for
+`super` incorrectly treats a top-level class as a local and emits
+`OP_GET_LOCAL 0` (the script closure) for `OP_METHOD`, which corrupts the
+heap. The emitter therefore records `class_is_local` up front.
+
 ## Non-goals for v1
 
 - NaN boxing
