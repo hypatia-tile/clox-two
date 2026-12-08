@@ -1,0 +1,17 @@
+fun add(a, b) {
+  return a + b;
+}
+print add(2, 3);
+
+fun makeCounter() {
+  var i = 0;
+  fun counter() {
+    i = i + 1;
+    return i;
+  }
+  return counter;
+}
+
+var c = makeCounter();
+print c();
+print c();

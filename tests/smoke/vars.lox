@@ -1,0 +1,6 @@
+var a = "hi";
+print a;
+{
+  var b = a + "!";
+  print b;
+}
