@@ -1,0 +1,92 @@
+# Design notes
+
+This document records intentional design choices for **clox-two**.
+It is not a tutorial; see [ARCHITECTURE.md](ARCHITECTURE.md) for structure
+and the [Crafting Interpreters](https://craftinginterpreters.com/) book for
+Lox semantics.
+
+## Goals
+
+1. **Two-pass frontend → backend**, instead of the book’s single-pass
+   parse-and-emit compiler.
+2. **Plain C23** that a reader who already knows pointers and `malloc`
+   can follow without clever macros or heavy abstraction.
+3. **Nix flake + Meson** so the toolchain (Clang C23, Meson, Ninja) is
+   reproducible.
+
+## Why two passes?
+
+The book’s clox compiler interleaves Pratt parsing with bytecode emission.
+That is compact, but local-variable allocation, upvalues, and jump patching
+live inside the parser. Separating phases keeps each file smaller and makes
+unit testing easier:
+
+| Pass | Input | Output |
+|------|-------|--------|
+| **1. Parse** | source text | AST (`Expr` / `Stmt`) |
+| **2. Resolve + emit** | AST | `Chunk` of bytecode (+ nested function chunks) |
+
+Resolution walks the AST once, annotating each variable use with a
+*slot depth* (local) or *upvalue index* (closed-over). Emission then walks
+the same tree and writes opcodes. Forward references inside a function body
+are naturally fine because names are resolved on a complete tree.
+
+Useful background (not assumed knowledge here):
+
+- [Abstract syntax trees](https://en.wikipedia.org/wiki/Abstract_syntax_tree)
+- [Name resolution / binding](https://en.wikipedia.org/wiki/Name_resolution)
+- [Bytecode](https://en.wikipedia.org/wiki/Bytecode)
+
+## What we keep from the book
+
+- Value representation (NaN-boxing is **not** used in v1; tagged `Value`
+  structs are clearer for learners).
+- Opcode set is intentionally close to Bob Nystrom’s clox so chapter
+  comparisons stay meaningful.
+- Mark-and-sweep GC with a gray stack (same algorithm; see
+  [Tracing garbage collection](https://en.wikipedia.org/wiki/Tracing_garbage_collection)).
+- Hash table for globals and string interning.
+
+## What we change
+
+| Topic | Book clox | clox-two |
+|-------|-----------|----------|
+| Compiler | Single-pass | AST → resolve → emit |
+| C standard | C99-ish | **C23** (`nullptr`, `typeof` where helpful) |
+| Build | Make | **Meson** |
+| Environment | ad hoc | **Nix flake** |
+| Tests | mostly manual | unit + smoke under Meson |
+
+## Memory ownership (v1 rules)
+
+Keep ownership boring so readers can audit leaks by eye:
+
+- The **VM** owns all heap `Obj*` values and the open-upvalue list.
+- The **compiler** owns the AST for the duration of one `compile()` call,
+  then frees it after emission (or on error).
+- **Chunks** are owned by `ObjFunction` objects once compilation finishes.
+- Strings are interned in the VM’s string table; equal contents share one
+  `ObjString`.
+
+## Error handling
+
+- Lexer/parser: report with line number, synchronize at statement boundaries.
+- Resolver: undeclared / self-init / invalid `return` / invalid `this`/`super`.
+- Runtime: `runtimeError` unwinds call frames and returns `INTERPRET_RUNTIME_ERROR`.
+
+No `longjmp` in v1. Errors propagate with `bool` / status enums.
+
+## Non-goals for v1
+
+- NaN boxing
+- Computed gotos / threaded interpreter
+- Tail-call optimization
+- REPL multi-line editing beyond a simple prompt
+- Compatibility with every edge-case of the book’s reference output
+
+## References
+
+- Book: [Crafting Interpreters — A Bytecode Virtual Machine](https://craftinginterpreters.com/a-bytecode-virtual-machine.html)
+- Meson: [Meson C project tutorial](https://mesonbuild.com/Tutorial.html)
+- Nix flakes: [Nix flakes](https://nix.dev/concepts/flakes.html)
+- C23 overview: [C23 feature summary (cppreference)](https://en.cppreference.com/w/c/23)

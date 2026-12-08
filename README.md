@@ -1,2 +1,61 @@
 # clox-two
-Two-pass implementation for clox, as introduced in the book Crafting Interpreters.
+
+A **two-pass** bytecode VM for the [Lox](https://craftinginterpreters.com/the-lox-language.html)
+language from *Crafting Interpreters*.
+
+Unlike the book’s single-pass clox compiler (parse and emit interleaved), this
+project builds an AST first, resolves names, then emits bytecode. See
+[docs/DESIGN.md](docs/DESIGN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Requirements
+
+- [Nix](https://nix.dev/) with flakes enabled, **or** Clang 18+ and Meson 1.3+
+- C23 (`-std=c23`)
+
+## Build
+
+```bash
+nix develop -c meson setup build
+nix develop -c meson compile -C build
+nix develop -c meson test -C build
+```
+
+Without Nix (Clang must accept `-std=c23`):
+
+```bash
+CC=clang meson setup build
+meson compile -C build
+meson test -C build
+```
+
+## Run
+
+```bash
+./build/clox                  # REPL
+./build/clox path/to/file.lox
+```
+
+Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
+
+## Layout
+
+| Path | Purpose |
+|------|---------|
+| `src/` | Interpreter sources (headers next to `.c` files) |
+| `tests/unit/` | Small C harnesses linked to `libclox` |
+| `tests/smoke/` | End-to-end `.lox` scripts vs `.expected` output |
+| `docs/` | Design notes and architecture (English) |
+
+## Pipeline
+
+```
+source → scanner → parser (AST) → resolve → emit → VM
+         \________ pass 1 ______/   \___ pass 2 ___/
+```
+
+## References
+
+- [Crafting Interpreters — A Bytecode Virtual Machine](https://craftinginterpreters.com/a-bytecode-virtual-machine.html)
+- [Meson documentation](https://mesonbuild.com/)
+- [Nix flakes](https://nix.dev/concepts/flakes.html)
+- [C23 on cppreference](https://en.cppreference.com/w/c/23)
