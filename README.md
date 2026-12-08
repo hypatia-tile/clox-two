@@ -48,6 +48,7 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 | `tests/smoke/` | End-to-end `.lox` scripts vs `.expected` output |
 | `bench/` | Workloads + in-process `bench_runner` (`meson benchmark`) |
 | `docs/` | Design notes, FAQ, testing guide (English) |
+| `formal/` | Lean 4 semantics model ([docs/formal/PLAN.md](docs/formal/PLAN.md)) |
 | `AGENTS.md` | Contributor / agent conventions |
 
 ## Pipeline
