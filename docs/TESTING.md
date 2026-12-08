@@ -56,8 +56,8 @@ BENCH_REPEAT=5 ./bench/run_bench.sh ./build/bench_runner ./bench inproc
 ```
 
 Record medians before/after refactors. Commit raw CSV only when documenting a
-deliberate performance change in `docs/` — do not treat noisy CI times as
-pass/fail gates yet.
+deliberate performance change under `docs/bench/` — do not treat noisy CI times
+as pass/fail gates yet. Example: [docs/bench/pointerize-compare.md](bench/pointerize-compare.md).
 
 ## Conventions while refactoring
 
