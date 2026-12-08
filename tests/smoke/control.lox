@@ -1,0 +1,15 @@
+var i = 0;
+while (i < 3) {
+  print i;
+  i = i + 1;
+}
+
+for (var j = 0; j < 2; j = j + 1) {
+  print j;
+}
+
+if (true) {
+  print "yes";
+} else {
+  print "no";
+}

@@ -1,0 +1,27 @@
+class Pair {
+  init(a, b) {
+    this.a = a;
+    this.b = b;
+  }
+
+  sum() {
+    return this.a + this.b;
+  }
+}
+
+var p = Pair(10, 20);
+print p.sum();
+
+class Animal {
+  speak() {
+    return "silence";
+  }
+}
+
+class Dog < Animal {
+  speak() {
+    return "woof " + super.speak();
+  }
+}
+
+print Dog().speak();

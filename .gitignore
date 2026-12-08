@@ -1,0 +1,26 @@
+# Meson
+/build/
+/build-*/
+/build-nix/
+/.meson/
+
+# Editor / OS
+*.o
+*.a
+*.so
+*.dylib
+*~
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Nix
+result
+result-*
+
+# Coverage / sanitizers
+*.gcda
+*.gcno
+*.profraw
+*.profdata
