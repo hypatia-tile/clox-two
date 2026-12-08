@@ -5,7 +5,9 @@ language from *Crafting Interpreters*.
 
 Unlike the book’s single-pass clox compiler (parse and emit interleaved), this
 project builds an AST first, resolves names, then emits bytecode. See
-[docs/DESIGN.md](docs/DESIGN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/DESIGN.md](docs/DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+and [docs/FAQ.md](docs/FAQ.md). Contributor / agent conventions live in
+[AGENTS.md](AGENTS.md).
 
 ## Requirements
 
