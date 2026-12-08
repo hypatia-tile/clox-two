@@ -39,3 +39,33 @@ no benefit. AST code uses ordinary `malloc` / `realloc` / `free` via the
 Clarity for v1. NaN boxing is a later optimization; see the book’s
 [optimization chapter](https://craftinginterpreters.com/optimization.html#nan-boxing)
 and `docs/DESIGN.md`.
+
+## Criterion (or Google Benchmark) vs the custom `bench_runner`?
+
+**Stay with the custom harness** for clox-two’s current goals. Revisit a
+heavyweight framework only if we start microbenchmarking C internals with
+statistical CI gates.
+
+| Need | Custom `bench/` | Criterion-like framework |
+|------|-----------------|---------------------------|
+| Time whole `interpret(script)` / `.lox` workloads | Natural fit | Awkward (framework owns the loop) |
+| Compare two git SHAs / two `clox` binaries | Easy (same scripts, two builds) | Extra wiring |
+| Keep the tree plain C23 + Meson + Nix | Already there | Often C++17 (e.g. [p-ranav/criterion](https://github.com/p-ranav/criterion)) or a large dep |
+| Learner-readable timing code | ~100 lines | Macro DSL + dependency story |
+| Warmup, outlier trim, JSON reports, significance tests | Weak today (fixed repeats + median) | Strong |
+
+Notes on names:
+
+- **[Snaipe/Criterion](https://github.com/Snaipe/Criterion)** is a **C unit-test** framework, not a bench tool.
+- **[p-ranav/criterion](https://github.com/p-ranav/criterion)** / **[Google Benchmark](https://github.com/google/benchmark)** are **C++** microbench libraries.
+- **[Rust criterion](https://github.com/bheisler/criterion.rs)** does not apply to this C VM.
+
+Optional *process-level* helper that does **not** replace `bench_runner`:
+[hyperfine](https://github.com/sharkdp/hyperfine) — great for shelling out to
+`./clox path.lox` across builds; can live in the Nix shell later without
+coupling into `libclox`.
+
+When to reconsider a real microbench library: measuring opcode dispatch,
+hash probes, or allocator paths in isolation, with confidence intervals and
+regression detection. Until then, improve the custom runner (steady clock,
+CSV, documented medians) instead of adding a framework.
