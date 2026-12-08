@@ -7,23 +7,26 @@ Lean 4 model of clox-two. Roadmap: [PLAN.md](PLAN.md).
 | Phase | Focus | State |
 |-------|--------|-------|
 | 0 | Lake + Nix scaffold, module tree | done |
-| 1 | S0 `Eval σ e v` Prop + stack VM + `compile_correct` | done |
-| 2 | S1–S2 statements + state-threading `Exec` | next |
+| 1 | S0 `Eval` Prop + stack VM + `compile_correct` | done |
+| 2 | S1–S2 statements + state-threading `Exec` | done |
+| 3 | Resolve pass | next |
 
-**Eval style:** big-step **Prop** carrying `State` (`Eval σ e v`), through S0–S3.
-`evalIn` / `eval` are executable oracles proved equivalent to the judgment.
+**Semantics style:** big-step **Prop** carrying `State`:
 
-Phase 1 theorems (no `sorry`):
+- `Eval σ e v σ'` — expressions (assignment threads state)
+- `Exec σ s σ' t` / `Execs` — statements with print `Trace`
+
+`evalIn` is proved equivalent to `Eval`. `execIn` / `runProgram` are the
+statement oracles used by fixtures (`Exec ↔ execIn` still deferred).
+
+Phase 1 compiler theorem (no `sorry`), when `compile e = some code`:
 
 ```lean
-inductive Eval : State → Expr → Value → Prop
-theorem compile_preserves_eval {σ e v} (h : Eval σ e v) (s) :
-    run (compile e) s = some (v :: s)
+run code s = (evalIn σ e).map fun p => p.1 :: s
 ```
 
-See `formal/Clox/Eval.lean`, `formal/Clox/State.lean`,
-`formal/Clox/Proofs/ExprCompile.lean`. Arithmetic smoke oracle:
-`formal/Clox/Conformance.lean` (matches `tests/smoke/arith.expected`).
+Phase 2 conformance: `runProgram prog_vars` prints `hi` / `hi!`
+(see `tests/smoke/vars.expected`).
 
 ## Build
 
@@ -53,14 +56,15 @@ formal/
   lean-toolchain
   Clox.lean              # library root
   Clox/
-    Syntax.lean          # S0 Expr AST + smoke examples
+    Syntax.lean          # Expr + Stmt + smoke programs
     Value.lean / State.lean
-    Eval.lean            # Eval σ e v (Prop) + evalIn oracle
-    Resolve.lean         # pass 2a (stub until Phase 3)
-    Chunk.lean / VM.lean # Instr + stack run
+    Eval.lean            # Eval σ e v σ' + evalIn
+    Exec.lean            # Exec / Execs + execIn / runProgram
+    Resolve.lean         # stub until Phase 3
+    Chunk.lean / VM.lean # Instr + stack run (S0)
     Emit.lean / Compile.lean
     Proofs.lean          # → Proofs/ExprCompile.lean
-    Conformance.lean     # arith.lox oracle bridge
+    Conformance.lean     # arith.lox + vars.lox oracles
 ```
 
 ## CI sketch

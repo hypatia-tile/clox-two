@@ -1,24 +1,24 @@
 import Clox.Eval
+import Clox.Exec
 import Clox.Syntax
 import Clox.Value
 import Clox.Emit
 import Clox.VM
-import Clox.Proofs.ExprCompile
+import Clox.State
 
 /-!
-# Conformance fixtures (Phase 1)
+# Conformance fixtures (Phase 1–2)
 
-Oracle traces for the arithmetic smoke script. Structured values first;
-pretty-print strings match `tests/smoke/arith.expected`.
+Oracle traces for smoke scripts. Structured values first; pretty-print strings
+match `tests/smoke/*.expected`.
 -/
-
 
 namespace Clox.Conformance
 
-open Clox.Value Clox.Syntax Clox.Eval Clox.Emit Clox.VM
-open Clox.Proofs.ExprCompile
+open Clox.Value Clox.Syntax Clox.Eval Clox.Exec Clox.Emit Clox.VM Clox.State
 
-/-- Expected prints for `tests/smoke/arith.lox` (expression results only). -/
+/-! ## `tests/smoke/arith.lox` -/
+
 def arithExpected : List String := ["3", "11", "9"]
 
 def arithExprs : List Expr :=
@@ -31,19 +31,31 @@ theorem arith_eval_matches_expected :
     arithExprs.map evalPrint = arithExpected.map some := by
   native_decide
 
-/-- Same results via the compiler + VM (empty initial stack). -/
 theorem arith_compile_matches_expected :
     arithExprs.map (fun e =>
-      (run (compile e) []).bind fun s =>
-        match s with
-        | v :: _ => some (Value.toPrintString v)
-        | [] => none) =
+      (compile e).bind fun code =>
+        (run code []).bind fun s =>
+          match s with
+          | v :: _ => some (Value.toPrintString v)
+          | [] => none) =
       arithExpected.map some := by
-  -- Concrete evaluation is decidable; aligns with `compile_correct_nil`.
   native_decide
 
 #eval evalPrint Syntax.ex_add
 #eval evalPrint Syntax.ex_mul_sub
 #eval evalPrint Syntax.ex_group_mul
+
+/-! ## `tests/smoke/vars.lox` -/
+
+def varsExpected : List String := ["hi", "hi!"]
+
+def varsTraceStrings : Option (List String) :=
+  (runProgram Syntax.prog_vars).map fun t => t.map Value.toPrintString
+
+theorem vars_exec_matches_expected :
+    varsTraceStrings = some varsExpected := by
+  native_decide
+
+#eval varsTraceStrings
 
 end Clox.Conformance
