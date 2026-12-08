@@ -1,14 +1,23 @@
+import Clox.Value
+
 /-!
-# Bytecode chunks
+# Bytecode — S0 expression instructions
 
-Idealized constant pool + opcode lists (`src/chunk.h`).
-
-Phase 0: placeholder. Phase 1 uses a tiny expression instruction set;
-full opcodes arrive with Phase 4.
+Tiny opcode set sufficient for S0 expression compilation. Broader clox opcodes
+arrive in Phase 4. Comparison ops are first-class here (the C compiler expands
+some of them; the math model keeps them direct for clearer proofs).
 -/
 
 namespace Clox.Chunk
 
-def phase : String := "0-scaffold"
+open Clox.Value
+
+/-- Stack instructions for S0 expressions. -/
+inductive Instr where
+  | push (v : Value)
+  | add | sub | mul | div
+  | neg | not
+  | eq | ne | lt | le | gt | ge
+  deriving Repr, DecidableEq
 
 end Clox.Chunk

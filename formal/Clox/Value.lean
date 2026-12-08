@@ -1,13 +1,26 @@
 /-!
-# Values
+# Values (S0)
 
-Runtime values for the math model (pure; no GC).
-
-Phase 0: placeholder. Phase 1 adds numbers / bools / nil for S0.
+Pure values for the math model. Numbers are `Int` in Phase 1 so equality and
+arithmetic stay decidable; the C VM uses IEEE doubles. Integer smoke fixtures
+still match exactly.
 -/
 
 namespace Clox.Value
 
-def phase : String := "0-scaffold"
+inductive Value where
+  | nil
+  | bool (b : Bool)
+  | num (n : Int)
+  deriving Repr, DecidableEq, Inhabited
+
+open Value
+
+/-- Render like Lox `print` for integer / bool / nil fixtures. -/
+def Value.toPrintString : Value → String
+  | .nil => "nil"
+  | .bool true => "true"
+  | .bool false => "false"
+  | .num n => toString n
 
 end Clox.Value

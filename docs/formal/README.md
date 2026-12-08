@@ -2,13 +2,25 @@
 
 Lean 4 model of clox-two. Roadmap: [PLAN.md](PLAN.md).
 
-## Phase 0 status
+## Status
 
-Scaffolding only: Lake package under `/formal`, module tree, Nix flake
-exposes `lean4`. No proofs yet (Phase 1).
+| Phase | Focus | State |
+|-------|--------|-------|
+| 0 | Lake + Nix scaffold, module tree | done |
+| 1 | S0 expr eval + stack VM + `compile_correct` | done |
+| 2 | S1–S2 statements + environments | next |
 
-**Eval style decision:** big-step through subset gates S0–S3
-(`Clox.Eval.evalStyle`).
+**Eval style:** big-step through subset gates S0–S3 (`Clox.Eval`).
+
+Phase 1 theorem (no `sorry`):
+
+```lean
+theorem compile_correct (e : Expr) (s : List Value) :
+    run (compile e) s = (eval e).map (fun v => v :: s)
+```
+
+See `formal/Clox/Proofs/ExprCompile.lean`. Arithmetic smoke oracle lives in
+`formal/Clox/Conformance.lean` (matches `tests/smoke/arith.expected`).
 
 ## Build
 
@@ -38,14 +50,14 @@ formal/
   lean-toolchain
   Clox.lean              # library root
   Clox/
-    Syntax.lean          # AST
+    Syntax.lean          # S0 Expr AST + smoke examples
     Value.lean
-    Eval.lean            # evaluation semantics
-    Resolve.lean         # pass 2a
-    Chunk.lean / VM.lean
+    Eval.lean            # big-step eval
+    Resolve.lean         # pass 2a (stub until Phase 3)
+    Chunk.lean / VM.lean # Instr + stack run
     Emit.lean / Compile.lean
-    Proofs.lean          # theorems (Phase 1+)
-    Conformance.lean     # C bridge (later)
+    Proofs.lean          # → Proofs/ExprCompile.lean
+    Conformance.lean     # arith.lox oracle bridge
 ```
 
 ## CI sketch

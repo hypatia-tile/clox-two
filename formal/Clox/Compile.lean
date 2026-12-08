@@ -1,13 +1,18 @@
+import Clox.Emit
+import Clox.Syntax
+
 /-!
-# Compile pipeline
+# Compile pipeline (S0)
 
-Composition `resolve ≫ emit` (and later top-level drivers).
-
-Phase 0: placeholder.
+For Phase 1, compile is just expression emit (no resolve yet).
 -/
+
 
 namespace Clox.Compile
 
-def phase : String := "0-scaffold"
+open Clox.Syntax Clox.Emit
+
+/-- S0: compile an expression (resolve is identity until Phase 3). -/
+def compileExpr := Emit.compile
 
 end Clox.Compile

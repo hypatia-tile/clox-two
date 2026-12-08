@@ -14,5 +14,5 @@ import Clox.Conformance
 
 Lean 4 model of clox-two semantics. See `docs/formal/PLAN.md`.
 
-Phase 0: module skeleton only. Proofs start in Phase 1.
+Phase 1: S0 expression evaluation, stack machine, and `compile_correct`.
 -/

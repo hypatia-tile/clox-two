@@ -1,9 +1,11 @@
 # Formalization plan (Lean 4)
 
-Plan only — no Lean code in this document’s scope until Phase 0 is approved.
+Living roadmap for the Lean 4 formalization of clox-two.
 Goal: use Lean to specify **evaluation** and **compilation** semantics aligned with
 clox-two’s passes, prove preservation between stages, and use that model as a
 **specification / oracle** that helps validate the C implementation.
+
+**Status:** Phase 0 done · Phase 1 (S0 `compile_correct`) done · next = Phase 2.
 
 Related C pipeline: [ARCHITECTURE.md](../ARCHITECTURE.md), [DESIGN.md](../DESIGN.md).
 
@@ -103,7 +105,7 @@ at S0–S2 and grows.
 
 ## 4. Phased roadmap
 
-### Phase 0 — Scaffolding (tooling only)
+### Phase 0 — Scaffolding (tooling only) — **done**
 
 **Deliverables**
 
@@ -119,17 +121,20 @@ at S0–S2 and grows.
 
 ---
 
-### Phase 1 — S0 expressions: eval + stack machine + `compile_correct`
+### Phase 1 — S0 expressions: eval + stack machine + `compile_correct` — **done**
 
 Classic “expression compiler” slice (see Lean compiler capstone tutorials).
 
 **Deliverables**
 
 - Inductive `Expr` (subset of AST).
-- `eval : Expr → Value`.
+- `eval : Expr → Option Value` (type errors / div-by-zero → `none`).
 - Stack `Instr` + `run`.
 - `compile : Expr → List Instr`.
-- Theorem: `run (compile e) s = eval e :: s` (or equivalent).
+- Theorem: `run (compile e) s = (eval e).map (· :: s)` in
+  `Clox.Proofs.ExprCompile` (no `sorry`).
+- Conformance: Lean `#eval` / `native_decide` fixtures aligned with
+  `tests/smoke/arith.lox` (`3`, `11`, `9`).
 
 **Helps C how:** oracle for arithmetic/expr bytecode; can differentially test
 `OP_CONSTANT` / binary ops via extracted expectations or shared fixtures.
@@ -307,22 +312,20 @@ C tree stays authoritative for the shipping VM; `formal/` must not import C.
 
 ## 9. Proposed first implementation slice (after plan approval)
 
-When moving from plan → code, do **only Phase 0 + Phase 1**:
+Phases 0–1 are **done**. Next implementation slice is **Phase 2 only**:
 
-1. Add `formal/` Lake project + flake hooks.
-2. Prove expression `compile_correct` for S0.
-3. Add 2–3 shared numeric fixtures consumed by an existing or tiny C test.
-
-Do **not** start Resolve/VM proofs in the same PR.
+1. Statements + environments (S1–S2) with big-step `exec` and print traces.
+2. Align Lean traces with `tests/smoke/vars.lox` (and friends).
+3. Do **not** start Resolve/VM preservation proofs in the same PR (Phase 3–4).
 
 ## 10. Open decisions
 
-Resolved at Phase 0 (see also `docs/formal/README.md`):
+Resolved at Phase 0–1 (see also `docs/formal/README.md`):
 
 1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
    in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
 2. **Monorepo vs submodule:** monorepo `formal/`.
-3. **Big-step-only until S3?** **Yes** (`Clox.Eval.evalStyle`).
+3. **Big-step-only until S3?** **Yes** (`Clox.Eval` big-step for expressions).
 4. **Print trace representation:** deferred to Phase 2; prefer structured
    `Value` then render for smoke.
 5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
@@ -332,5 +335,6 @@ Resolved at Phase 0 (see also `docs/formal/README.md`):
 
 | Phase | Status | Notes |
 |-------|--------|-------|
-| 0 | Done (scaffold) | Lake + flake Lean; empty modules |
-| 1+ | Not started | |
+| 0 | Done | Lake + flake Lean; module tree |
+| 1 | Done | S0 `compile_correct`; arith.lox conformance |
+| 2+ | Not started | statements / environments next |
