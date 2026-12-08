@@ -14,7 +14,6 @@ project(
 
 cc = meson.get_compiler('c')
 
-# Extra warnings that stay useful for learners without being noisy.
 add_project_arguments(
   cc.get_supported_arguments([
     '-Wconversion',
@@ -27,6 +26,7 @@ add_project_arguments(
 )
 
 clox_inc = include_directories('src')
+test_inc = include_directories('src', 'tests')
 
 clox_sources = files(
   'src/ast.c',
@@ -58,27 +58,30 @@ clox = executable(
   install: true,
 )
 
-# --- unit tests (each file is a small standalone harness) ---
+# --- unit tests ---
 unit_tests = [
   'test_scanner',
   'test_value',
   'test_chunk',
+  'test_table',
   'test_parser',
   'test_resolve',
   'test_vm_arith',
+  'test_vm_errors',
+  'test_vm_lang',
 ]
 
 foreach name : unit_tests
   exe = executable(
     name,
     files('tests/unit/' + name + '.c'),
-    include_directories: clox_inc,
+    include_directories: test_inc,
     link_with: clox_lib,
   )
   test(name, exe, suite: 'unit')
 endforeach
 
-# --- smoke tests (run sample Lox scripts) ---
+# --- smoke tests ---
 smoke_runner = find_program('tests/smoke/run_smoke.sh')
 test(
   'smoke',
@@ -87,3 +90,30 @@ test(
   depends: [clox],
   suite: 'smoke',
 )
+
+# --- benchmarks (meson benchmark; not part of meson test) ---
+bench_runner = executable(
+  'bench_runner',
+  files('bench/bench_runner.c'),
+  include_directories: clox_inc,
+  link_with: clox_lib,
+)
+
+bench_scripts = [
+  'fib',
+  'invocation',
+  'method_call',
+  'instantiate',
+  'properties',
+  'trees',
+]
+
+foreach name : bench_scripts
+  benchmark(
+    name,
+    bench_runner,
+    args: ['--repeat', '3', meson.current_source_dir() / 'bench' / (name + '.lox')],
+    suite: 'bench',
+    timeout: 120,
+  )
+endforeach

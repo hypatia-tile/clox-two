@@ -1,0 +1,12 @@
+class Foo {
+  init() {
+    this.field = 1;
+  }
+}
+
+var foo = Foo();
+var i = 0;
+while (i < 100000) {
+  foo.field = foo.field;
+  i = i + 1;
+}

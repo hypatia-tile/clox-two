@@ -1,0 +1,19 @@
+// Binary tree insert + walk — GC-friendly workload.
+class Tree {
+  init(depth) {
+    this.depth = depth;
+    if (depth > 0) {
+      this.left = Tree(depth - 1);
+      this.right = Tree(depth - 1);
+    }
+  }
+
+  walk() {
+    if (this.depth == 0) {
+      return 1;
+    }
+    return 1 + this.left.walk() + this.right.walk();
+  }
+}
+
+print Tree(12).walk();

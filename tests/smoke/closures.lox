@@ -1,0 +1,24 @@
+fun makeAdder(n) {
+  fun add(x) {
+    return n + x;
+  }
+  return add;
+}
+
+var add2 = makeAdder(2);
+var add5 = makeAdder(5);
+print add2(10);
+print add5(10);
+
+fun outer() {
+  var a = "out";
+  fun mid() {
+    fun inner() {
+      return a;
+    }
+    return inner;
+  }
+  return mid;
+}
+
+print outer()()();

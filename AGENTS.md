@@ -53,9 +53,13 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 - AST memory is **not** GC-managed; the runtime heap goes through `reallocate(VM*, …)`.
 - `werror` is on; fix warnings instead of disabling them casually.
 - Tests: unit harnesses under `tests/unit/`, Lox smoke scripts under `tests/smoke/`.
+  See [docs/TESTING.md](docs/TESTING.md). Benchmarks live under `bench/` and run via
+  `meson test --benchmark` (they are **not** gated by plain `meson test`).
 
 ## PR checklist
 
 - [ ] `meson test` passes (unit + smoke)
+- [ ] New behavior / bugfixes include a regression test when practical
 - [ ] Docs updated if behavior or conventions changed
 - [ ] Conventional commits on the branch
+- [ ] For performance-oriented refactors: note before/after `meson test --benchmark` medians
