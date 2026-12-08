@@ -1,7 +1,7 @@
 #include "common.h"
 #include "vm.h"
 
-static void repl(void) {
+static void repl(VM* vm) {
   char line[1024];
   for (;;) {
     printf("> ");
@@ -9,7 +9,7 @@ static void repl(void) {
       printf("\n");
       break;
     }
-    interpret(line);
+    interpret(vm, line);
   }
 }
 
@@ -41,9 +41,9 @@ static char* read_file(const char* path) {
   return buffer;
 }
 
-static void run_file(const char* path) {
+static void run_file(VM* vm, const char* path) {
   char* source = read_file(path);
-  InterpretResult result = interpret(source);
+  InterpretResult result = interpret(vm, source);
   free(source);
 
   if (result == INTERPRET_COMPILE_ERROR) {
@@ -55,17 +55,18 @@ static void run_file(const char* path) {
 }
 
 int main(int argc, char* argv[]) {
-  init_vm();
+  VM vm;
+  init_vm(&vm);
 
   if (argc == 1) {
-    repl();
+    repl(&vm);
   } else if (argc == 2) {
-    run_file(argv[1]);
+    run_file(&vm, argv[1]);
   } else {
     fprintf(stderr, "Usage: clox [path]\n");
     exit(64);
   }
 
-  free_vm();
+  free_vm(&vm);
   return 0;
 }

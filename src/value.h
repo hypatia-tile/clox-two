@@ -5,6 +5,7 @@
 
 typedef struct Obj Obj;
 typedef struct ObjString ObjString;
+typedef struct VM VM;
 
 typedef enum {
   VAL_BOOL,
@@ -45,8 +46,8 @@ typedef struct {
 } ValueArray;
 
 void init_value_array(ValueArray* array);
-void write_value_array(ValueArray* array, Value value);
-void free_value_array(ValueArray* array);
+void write_value_array(VM* vm, ValueArray* array, Value value);
+void free_value_array(VM* vm, ValueArray* array);
 void print_value(Value value);
 bool values_equal(Value a, Value b);
 

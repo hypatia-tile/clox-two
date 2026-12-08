@@ -1,9 +1,11 @@
 #include "parser.h"
 
-#include "memory.h"
+#include "ast_alloc.h"
+#include "memory.h" // GROW_CAPACITY
 #include "scanner.h"
 
 typedef struct {
+  Scanner scanner;
   Token current;
   Token previous;
   bool had_error;
@@ -64,7 +66,7 @@ static void advance(Parser* parser) {
   parser->previous = parser->current;
 
   for (;;) {
-    parser->current = scan_token();
+    parser->current = scan_token(&parser->scanner);
     if (parser->current.type != TOKEN_ERROR) {
       break;
     }
@@ -197,7 +199,7 @@ static Expr* call_finish(Parser* parser, Expr* callee) {
       if (arg_capacity < arg_count + 1) {
         int old = arg_capacity;
         arg_capacity = GROW_CAPACITY(old);
-        args = GROW_ARRAY(Expr*, args, old, arg_capacity);
+        args = AST_GROW_ARRAY(Expr*, args, old, arg_capacity);
       }
       args[arg_count++] = expression(parser);
     } while (match(parser, TOKEN_COMMA));
@@ -207,7 +209,7 @@ static Expr* call_finish(Parser* parser, Expr* callee) {
 
   // Shrink to exact size for simpler ownership.
   if (arg_capacity != arg_count) {
-    args = GROW_ARRAY(Expr*, args, arg_capacity, arg_count);
+    args = AST_GROW_ARRAY(Expr*, args, arg_capacity, arg_count);
   }
 
   Expr* expr = ast_new_expr(EXPR_CALL, callee->line);
@@ -382,7 +384,7 @@ static Stmt* block_statement(Parser* parser) {
     if (capacity < count + 1) {
       int old = capacity;
       capacity = GROW_CAPACITY(old);
-      statements = GROW_ARRAY(Stmt*, statements, old, capacity);
+      statements = AST_GROW_ARRAY(Stmt*, statements, old, capacity);
     }
     statements[count++] = declaration(parser);
   }
@@ -390,7 +392,7 @@ static Stmt* block_statement(Parser* parser) {
   consume(parser, TOKEN_RIGHT_BRACE, "Expect '}' after block.");
 
   if (capacity != count) {
-    statements = GROW_ARRAY(Stmt*, statements, capacity, count);
+    statements = AST_GROW_ARRAY(Stmt*, statements, capacity, count);
   }
 
   Stmt* stmt = ast_new_stmt(STMT_BLOCK, parser->previous.line);
@@ -499,7 +501,7 @@ static Stmt* for_statement(Parser* parser) {
     Stmt* incr_stmt = ast_new_stmt(STMT_EXPRESSION, increment->line);
     incr_stmt->as.expression.expression = increment;
 
-    Stmt** stmts = ALLOCATE(Stmt*, 2);
+    Stmt** stmts = AST_ALLOCATE(Stmt*, 2);
     stmts[0] = body;
     stmts[1] = incr_stmt;
     Stmt* block = ast_new_stmt(STMT_BLOCK, body->line);
@@ -520,7 +522,7 @@ static Stmt* for_statement(Parser* parser) {
   body = while_stmt;
 
   if (initializer != nullptr) {
-    Stmt** stmts = ALLOCATE(Stmt*, 2);
+    Stmt** stmts = AST_ALLOCATE(Stmt*, 2);
     stmts[0] = initializer;
     stmts[1] = body;
     Stmt* block = ast_new_stmt(STMT_BLOCK, initializer->line);
@@ -585,7 +587,7 @@ static Stmt* function_body(Parser* parser, Token name, const char* kind) {
       if (param_capacity < param_count + 1) {
         int old = param_capacity;
         param_capacity = GROW_CAPACITY(old);
-        params = GROW_ARRAY(Token, params, old, param_capacity);
+        params = AST_GROW_ARRAY(Token, params, old, param_capacity);
       }
       consume(parser, TOKEN_IDENTIFIER, "Expect parameter name.");
       params[param_count++] = parser->previous;
@@ -600,7 +602,7 @@ static Stmt* function_body(Parser* parser, Token name, const char* kind) {
   Stmt* stmt = ast_new_stmt(STMT_FUNCTION, name.line);
   stmt->as.function.name = name;
   if (param_capacity != param_count) {
-    params = GROW_ARRAY(Token, params, param_capacity, param_count);
+    params = AST_GROW_ARRAY(Token, params, param_capacity, param_count);
   }
   stmt->as.function.params = params;
   stmt->as.function.param_count = param_count;
@@ -609,7 +611,7 @@ static Stmt* function_body(Parser* parser, Token name, const char* kind) {
   // Steal ownership of the statements array; free the empty block shell.
   body_block->as.block.statements = nullptr;
   body_block->as.block.count = 0;
-  FREE(Stmt, body_block);
+  AST_FREE(Stmt, body_block);
 
   (void)kind;
   return stmt;
@@ -646,7 +648,7 @@ static Stmt* class_declaration(Parser* parser) {
     if (method_capacity < method_count + 1) {
       int old = method_capacity;
       method_capacity = GROW_CAPACITY(old);
-      methods = GROW_ARRAY(Stmt*, methods, old, method_capacity);
+      methods = AST_GROW_ARRAY(Stmt*, methods, old, method_capacity);
     }
     methods[method_count++] = method;
   }
@@ -654,7 +656,7 @@ static Stmt* class_declaration(Parser* parser) {
   consume(parser, TOKEN_RIGHT_BRACE, "Expect '}' after class body.");
 
   if (method_capacity != method_count) {
-    methods = GROW_ARRAY(Stmt*, methods, method_capacity, method_count);
+    methods = AST_GROW_ARRAY(Stmt*, methods, method_capacity, method_count);
   }
 
   Stmt* stmt = ast_new_stmt(STMT_CLASS, name.line);
@@ -686,7 +688,7 @@ static Stmt* declaration(Parser* parser) {
 bool parse(const char* source, AstProgram* out) {
   Parser parser = {0};
 
-  init_scanner(source);
+  init_scanner(&parser.scanner, source);
   advance(&parser);
 
   out->statements = nullptr;
@@ -698,7 +700,7 @@ bool parse(const char* source, AstProgram* out) {
       int old = out->capacity;
       out->capacity = GROW_CAPACITY(old);
       out->statements =
-          GROW_ARRAY(Stmt*, out->statements, old, out->capacity);
+          AST_GROW_ARRAY(Stmt*, out->statements, old, out->capacity);
     }
     out->statements[out->count++] = declaration(&parser);
   }

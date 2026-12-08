@@ -24,25 +24,27 @@ static void expect_lexeme(Token token, const char* lexeme, const char* label) {
 }
 
 int main(void) {
-  init_scanner("print 1 + 2;");
-  expect_type(scan_token(), TOKEN_PRINT, "print");
-  Token number = scan_token();
+  Scanner scanner;
+
+  init_scanner(&scanner, "print 1 + 2;");
+  expect_type(scan_token(&scanner), TOKEN_PRINT, "print");
+  Token number = scan_token(&scanner);
   expect_type(number, TOKEN_NUMBER, "number");
   expect_lexeme(number, "1", "number lexeme");
-  expect_type(scan_token(), TOKEN_PLUS, "plus");
-  expect_type(scan_token(), TOKEN_NUMBER, "two");
-  expect_type(scan_token(), TOKEN_SEMICOLON, "semi");
-  expect_type(scan_token(), TOKEN_EOF, "eof");
+  expect_type(scan_token(&scanner), TOKEN_PLUS, "plus");
+  expect_type(scan_token(&scanner), TOKEN_NUMBER, "two");
+  expect_type(scan_token(&scanner), TOKEN_SEMICOLON, "semi");
+  expect_type(scan_token(&scanner), TOKEN_EOF, "eof");
 
-  init_scanner("\"hi\"");
-  Token str = scan_token();
+  init_scanner(&scanner, "\"hi\"");
+  Token str = scan_token(&scanner);
   expect_type(str, TOKEN_STRING, "string");
   expect_lexeme(str, "\"hi\"", "string lexeme");
 
-  init_scanner("fun class var");
-  expect_type(scan_token(), TOKEN_FUN, "fun");
-  expect_type(scan_token(), TOKEN_CLASS, "class");
-  expect_type(scan_token(), TOKEN_VAR, "var");
+  init_scanner(&scanner, "fun class var");
+  expect_type(scan_token(&scanner), TOKEN_FUN, "fun");
+  expect_type(scan_token(&scanner), TOKEN_CLASS, "class");
+  expect_type(scan_token(&scanner), TOKEN_VAR, "var");
 
   if (failures != 0) {
     fprintf(stderr, "%d scanner test(s) failed\n", failures);
