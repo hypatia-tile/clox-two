@@ -1,0 +1,5 @@
+print false and "skip";
+print true and "ok";
+print true or "skip";
+print false or "ok";
+print nil or "fallback";

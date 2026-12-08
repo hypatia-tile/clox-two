@@ -46,7 +46,9 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 | `src/` | Interpreter sources (headers next to `.c` files) |
 | `tests/unit/` | Small C harnesses linked to `libclox` |
 | `tests/smoke/` | End-to-end `.lox` scripts vs `.expected` output |
-| `docs/` | Design notes and architecture (English) |
+| `bench/` | Workloads + in-process `bench_runner` (`meson benchmark`) |
+| `docs/` | Design notes, FAQ, testing guide (English) |
+| `AGENTS.md` | Contributor / agent conventions |
 
 ## Pipeline
 
@@ -54,6 +56,15 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 source → scanner → parser (AST) → resolve → emit → VM
          \________ pass 1 ______/   \___ pass 2 ___/
 ```
+
+## Benchmarks
+
+```bash
+meson test -C build --benchmark
+# or: ./build/bench_runner --repeat 5 bench/fib.lox
+```
+
+Details: [docs/TESTING.md](docs/TESTING.md).
 
 ## References
 

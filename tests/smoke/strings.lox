@@ -1,0 +1,3 @@
+print "hi" + " " + "lox";
+print "a" == "a";
+print "a" == "b";
