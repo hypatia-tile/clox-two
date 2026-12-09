@@ -137,7 +137,7 @@ Classic “expression compiler” slice (see Lean compiler capstone tutorials).
 - Theorems in `Clox.Proofs.ExprCompile` (no `sorry`):
   - `compile e = some code → run code s = (evalIn σ e).map (fun p => p.1 :: s)`
   - `Eval σ e v σ' → run code s = some (v :: s)` (when compile succeeds)
-- Conformance: Lean `#eval` / `native_decide` fixtures aligned with
+- Conformance: Lean `#eval` / `simp`/`rfl` fixtures aligned with
   `tests/smoke/arith.lox` (`3`, `11`, `9`).
 
 **Helps C how:** oracle for arithmetic/expr bytecode; can differentially test
