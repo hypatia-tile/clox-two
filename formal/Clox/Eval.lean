@@ -150,13 +150,25 @@ theorem evalIn_iff {σ e v σ'} :
 
 /-! ## Smoke-aligned S0 examples (`tests/smoke/arith.lox`) -/
 
+theorem evalIn_ex_add :
+    evalIn .empty Syntax.ex_add = some (.num 3, .empty) := by
+  simp [evalIn, Syntax.ex_add, evalBinOp]
+
+theorem evalIn_ex_mul_sub :
+    evalIn .empty Syntax.ex_mul_sub = some (.num 11, .empty) := by
+  simp [evalIn, Syntax.ex_mul_sub, evalBinOp]
+
+theorem evalIn_ex_group_mul :
+    evalIn .empty Syntax.ex_group_mul = some (.num 9, .empty) := by
+  simp [evalIn, Syntax.ex_group_mul, evalBinOp]
+
 example : Eval .empty Syntax.ex_add (.num 3) .empty :=
-  evalIn_sound (by native_decide : evalIn .empty Syntax.ex_add = some (.num 3, .empty))
+  evalIn_sound evalIn_ex_add
 
 example : Eval .empty Syntax.ex_mul_sub (.num 11) .empty :=
-  evalIn_sound (by native_decide : evalIn .empty Syntax.ex_mul_sub = some (.num 11, .empty))
+  evalIn_sound evalIn_ex_mul_sub
 
 example : Eval .empty Syntax.ex_group_mul (.num 9) .empty :=
-  evalIn_sound (by native_decide : evalIn .empty Syntax.ex_group_mul = some (.num 9, .empty))
+  evalIn_sound evalIn_ex_group_mul
 
 end Clox.Eval

@@ -5,7 +5,7 @@ Goal: use Lean to specify **evaluation** and **compilation** semantics aligned w
 clox-two’s passes, prove preservation between stages, and use that model as a
 **specification / oracle** that helps validate the C implementation.
 
-**Status:** Phase 0–2 done · next = Phase 3 (resolve). Design of `Eval`/`Exec` may still be revised.
+**Status:** Phase 0–3 done · next = Phase 4 (emit+VM preservation). Design may still be revised.
 
 Related C pipeline: [ARCHITECTURE.md](../ARCHITECTURE.md), [DESIGN.md](../DESIGN.md).
 
@@ -137,7 +137,7 @@ Classic “expression compiler” slice (see Lean compiler capstone tutorials).
 - Theorems in `Clox.Proofs.ExprCompile` (no `sorry`):
   - `compile e = some code → run code s = (evalIn σ e).map (fun p => p.1 :: s)`
   - `Eval σ e v σ' → run code s = some (v :: s)` (when compile succeeds)
-- Conformance: Lean `#eval` / `native_decide` fixtures aligned with
+- Conformance: Lean `#eval` / `simp`/`rfl` fixtures aligned with
   `tests/smoke/arith.lox` (`3`, `11`, `9`).
 
 **Helps C how:** oracle for arithmetic/expr bytecode; can differentially test
@@ -156,7 +156,7 @@ smoke `arith.lox` results.
 - Strings + string `+` in `Value` / `evalBinOp`.
 - Variables and assignment in `Expr`; `Eval σ e v σ'` threads assigns.
 - Big-step Prop `Exec` / `Execs` and `execIn` / `runProgram` oracle.
-- Conformance: `vars.lox` → `["hi", "hi!"]` via `native_decide`.
+- Conformance: `vars.lox` → `["hi", "hi!"]` via `simp`/`rfl`.
 
 **Helps C how:** reference for `print` traces and global/local variable
 semantics before bytecode enters.
@@ -169,22 +169,26 @@ slots (Phase 3).
 
 ---
 
-### Phase 3 — Resolve pass (S2 focus)
+### Phase 3 — Resolve pass (S2 focus) — **done**
 
 **Deliverables**
 
-- `ResolvedExpr` / binding info isomorphic to `ResolveInfo`
-  (`local` / `upvalue` / `global` + index).
-- `resolve` function + error type (self-init, duplicate local, …).
-- Theorems (start small):
-  - Successful resolve + eval-on-resolved ≡ eval-on-unresolved (via erasure).
-  - Selected “bad” programs: `resolve` fails.
+- `Binding` (`local slot` / `global`; upvalues deferred to Phase 6).
+- `ResolvedExpr` / `ResolvedStmt` + `resolveProgram` oracle (`src/resolve.c` S2).
+- Errors: self-init, duplicate local.
+- Theorem: `eraseExpr ∘ resolveExpr = id` on success
+  (`Clox.Proofs.Resolve`; full program erasure deferred).
+- Fixtures: local slot 1, global, `prog_vars` bindings; failure cases.
+- C mirror: `tests/unit/test_resolve.c` covers self-init + duplicate.
 
 **Helps C how:** pin down `src/resolve.c` obligations; bugs like wrong slot
 indices become theorem/fixture failures.
 
 **Exit criteria:** resolve soundness for S2; error cases covered by Lean tests
 *and* mirrored in `tests/unit/test_resolve.c` / smoke where applicable.
+
+**Deferred:** upvalues; `erase ∘ resolve = id` on whole programs; eval-on-resolved
+vs name lookup equivalence beyond erasure.
 
 ---
 
@@ -320,15 +324,15 @@ C tree stays authoritative for the shipping VM; `formal/` must not import C.
 
 ## 9. Proposed first implementation slice (after plan approval)
 
-Phases 0–2 are **done**. Next implementation slice is **Phase 3 only**:
+Phases 0–3 are **done**. Next implementation slice is **Phase 4 only**:
 
-1. Resolve pass model (`ResolvedExpr` / binding info) for S2.
-2. Soundness / selected failure cases; mirror in C resolve tests where useful.
-3. Do **not** start emit+VM preservation for statements in the same PR (Phase 4).
+1. Emit resolved S2 statements to idealized bytecode + VM run.
+2. Preservation: successful exec/eval traces match `run (emit (resolve! p))`.
+3. Do **not** start functions/closures in the same PR (Phase 5–6).
 
 ## 10. Open decisions
 
-Resolved at Phase 0–2 (see also `docs/formal/README.md`):
+Resolved at Phase 0–3 (see also `docs/formal/README.md`):
 
 1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
    in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
@@ -340,6 +344,8 @@ Resolved at Phase 0–2 (see also `docs/formal/README.md`):
    `Value.toPrintString` for smoke.
 5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
    C parser stays separately tested.
+6. **`native_decide`?** **Avoid.** Use `simp` / `rfl` (and fuelled oracles
+   when needed so concrete goals reduce in the kernel).
 
 ## 11. Phase log
 
@@ -348,4 +354,5 @@ Resolved at Phase 0–2 (see also `docs/formal/README.md`):
 | 0 | Done | Lake + flake Lean; module tree |
 | 1 | Done | S0 `Eval` Prop + `compile_correct`; arith.lox |
 | 2 | Done | S1–S2 `Exec` + scoped state; vars.lox |
-| 3+ | Not started | resolve next |
+| 3 | Done | S2 resolve + erasure (expr); test_resolve |
+| 4+ | Not started | emit+VM preservation next |

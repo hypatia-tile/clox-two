@@ -34,6 +34,16 @@ int main(void) {
          "global kind");
   ast_free_program(&program);
 
+  // Self-init: can't read local in its own initializer.
+  expect(parse("{ var a = a; }", &program), "parse self-init");
+  expect(!resolve(&program), "resolve self-init fails");
+  ast_free_program(&program);
+
+  // Duplicate local in the same scope.
+  expect(parse("{ var a = 1; var a = 2; }", &program), "parse dup");
+  expect(!resolve(&program), "resolve dup fails");
+  ast_free_program(&program);
+
   if (failures != 0) {
     return 1;
   }

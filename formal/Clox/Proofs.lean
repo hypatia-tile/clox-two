@@ -1,14 +1,16 @@
 import Clox.Proofs.ExprCompile
+import Clox.Proofs.Resolve
 
 /-!
 # Proofs
 
 Phase 1: expression compiler correctness.
-Phase 2 adds statement execution in `Clox.Exec` (oracle ↔ Prop).
+Phase 2: statement execution oracles.
+Phase 3: resolve erasure (`erase ∘ resolve = id` on success).
 -/
 
 namespace Clox.Proofs
 
-def phase : String := "2-stmt-exec"
+def phase : String := "3-resolve"
 
 end Clox.Proofs

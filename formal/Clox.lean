@@ -16,5 +16,5 @@ import Clox.Conformance
 
 Lean 4 model of clox-two semantics. See `docs/formal/PLAN.md`.
 
-Phase 2: S1–S2 `Exec σ s σ' t` over statements, with `Eval σ e v σ'`.
+Phase 3: S2 resolve pass (`Binding` annotations) + erasure theorem.
 -/
