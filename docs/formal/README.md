@@ -22,6 +22,10 @@ Lean 4 model of clox-two. Roadmap: [PLAN.md](PLAN.md).
 `eraseExpr (resolveExpr …) = id` on success. Statement `Exec ↔ execIn` and
 full-program resolve erasure remain deferred.
 
+**Proof style:** avoid `native_decide`. Prefer `simp` / `rfl` (definitional
+reduction). Resolve uses an explicit `Nat` fuel so concrete programs reduce
+in the kernel.
+
 ## Build
 
 From the repo root (Lean via the flake):

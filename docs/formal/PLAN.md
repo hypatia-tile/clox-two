@@ -344,6 +344,8 @@ Resolved at Phase 0–3 (see also `docs/formal/README.md`):
    `Value.toPrintString` for smoke.
 5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
    C parser stays separately tested.
+6. **`native_decide`?** **Avoid.** Use `simp` / `rfl` (and fuelled oracles
+   when needed so concrete goals reduce in the kernel).
 
 ## 11. Phase log
 
