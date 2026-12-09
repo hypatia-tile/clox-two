@@ -1,13 +1,14 @@
+import Clox.Proofs.ExprCompile
+
 /-!
 # Proofs
 
-Preservation and soundness theorems live under `Clox.Proofs.*` from Phase 1+.
-
-Phase 0: this root module is a placeholder only.
+Phase 1: expression compiler correctness.
+Phase 2 adds statement execution in `Clox.Exec` (oracle ↔ Prop).
 -/
 
 namespace Clox.Proofs
 
-def phase : String := "0-scaffold"
+def phase : String := "2-stmt-exec"
 
 end Clox.Proofs

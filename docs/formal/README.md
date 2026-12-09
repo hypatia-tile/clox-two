@@ -2,13 +2,31 @@
 
 Lean 4 model of clox-two. Roadmap: [PLAN.md](PLAN.md).
 
-## Phase 0 status
+## Status
 
-Scaffolding only: Lake package under `/formal`, module tree, Nix flake
-exposes `lean4`. No proofs yet (Phase 1).
+| Phase | Focus | State |
+|-------|--------|-------|
+| 0 | Lake + Nix scaffold, module tree | done |
+| 1 | S0 `Eval` Prop + stack VM + `compile_correct` | done |
+| 2 | S1–S2 statements + state-threading `Exec` | done |
+| 3 | Resolve pass | next |
 
-**Eval style decision:** big-step through subset gates S0–S3
-(`Clox.Eval.evalStyle`).
+**Semantics style:** big-step **Prop** carrying `State`:
+
+- `Eval σ e v σ'` — expressions (assignment threads state)
+- `Exec σ s σ' t` / `Execs` — statements with print `Trace`
+
+`evalIn` is proved equivalent to `Eval`. `execIn` / `runProgram` are the
+statement oracles used by fixtures (`Exec ↔ execIn` still deferred).
+
+Phase 1 compiler theorem (no `sorry`), when `compile e = some code`:
+
+```lean
+run code s = (evalIn σ e).map fun p => p.1 :: s
+```
+
+Phase 2 conformance: `runProgram prog_vars` prints `hi` / `hi!`
+(see `tests/smoke/vars.expected`).
 
 ## Build
 
@@ -38,14 +56,15 @@ formal/
   lean-toolchain
   Clox.lean              # library root
   Clox/
-    Syntax.lean          # AST
-    Value.lean
-    Eval.lean            # evaluation semantics
-    Resolve.lean         # pass 2a
-    Chunk.lean / VM.lean
+    Syntax.lean          # Expr + Stmt + smoke programs
+    Value.lean / State.lean
+    Eval.lean            # Eval σ e v σ' + evalIn
+    Exec.lean            # Exec / Execs + execIn / runProgram
+    Resolve.lean         # stub until Phase 3
+    Chunk.lean / VM.lean # Instr + stack run (S0)
     Emit.lean / Compile.lean
-    Proofs.lean          # theorems (Phase 1+)
-    Conformance.lean     # C bridge (later)
+    Proofs.lean          # → Proofs/ExprCompile.lean
+    Conformance.lean     # arith.lox + vars.lox oracles
 ```
 
 ## CI sketch

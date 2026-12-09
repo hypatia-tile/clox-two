@@ -1,9 +1,11 @@
 # Formalization plan (Lean 4)
 
-Plan only — no Lean code in this document’s scope until Phase 0 is approved.
+Living roadmap for the Lean 4 formalization of clox-two.
 Goal: use Lean to specify **evaluation** and **compilation** semantics aligned with
 clox-two’s passes, prove preservation between stages, and use that model as a
 **specification / oracle** that helps validate the C implementation.
+
+**Status:** Phase 0–2 done · next = Phase 3 (resolve). Design of `Eval`/`Exec` may still be revised.
 
 Related C pipeline: [ARCHITECTURE.md](../ARCHITECTURE.md), [DESIGN.md](../DESIGN.md).
 
@@ -70,7 +72,9 @@ Pass-level obligations (target shape; exact statements evolve):
 
 1. **Parse (optional early):** if we model a parser, `parse` is trusted or
    tested, not necessarily proved correct against an English grammar.
-2. **Eval:** `Eval.big : Stmt → Env → Result` (and/or small-step).
+2. **Eval / Exec:** inductive Prop `Eval σ e v σ'` and `Exec σ s σ' t` with
+   explicit `State`. Executable `evalIn` / `execIn` are oracles (`evalIn` ↔
+   `Eval` proved; `Exec` ↔ `execIn` deferred).
 3. **Resolve:** `resolve : Ast → Except Error ResolvedAst`  
    - *Soundness:* successful resolve does not change meaning under eval.  
    - *Progress/diagnostics:* ill-scoped programs fail resolve (selected rules).
@@ -103,7 +107,7 @@ at S0–S2 and grows.
 
 ## 4. Phased roadmap
 
-### Phase 0 — Scaffolding (tooling only)
+### Phase 0 — Scaffolding (tooling only) — **done**
 
 **Deliverables**
 
@@ -119,17 +123,22 @@ at S0–S2 and grows.
 
 ---
 
-### Phase 1 — S0 expressions: eval + stack machine + `compile_correct`
+### Phase 1 — S0 expressions: eval + stack machine + `compile_correct` — **done**
 
 Classic “expression compiler” slice (see Lean compiler capstone tutorials).
 
 **Deliverables**
 
-- Inductive `Expr` (subset of AST).
-- `eval : Expr → Value`.
+- Inductive `Expr` (subset of AST) and `State` (env; extensible).
+- Primary semantics: inductive Prop `Eval σ e v σ'` (state in and out).
+- Oracle: `evalIn σ e : Option (Value × State)`, with `Eval ↔ evalIn = some`.
 - Stack `Instr` + `run`.
-- `compile : Expr → List Instr`.
-- Theorem: `run (compile e) s = eval e :: s` (or equivalent).
+- `compile : Expr → Option (List Instr)` (S0 only; vars/assign → `none`).
+- Theorems in `Clox.Proofs.ExprCompile` (no `sorry`):
+  - `compile e = some code → run code s = (evalIn σ e).map (fun p => p.1 :: s)`
+  - `Eval σ e v σ' → run code s = some (v :: s)` (when compile succeeds)
+- Conformance: Lean `#eval` / `native_decide` fixtures aligned with
+  `tests/smoke/arith.lox` (`3`, `11`, `9`).
 
 **Helps C how:** oracle for arithmetic/expr bytecode; can differentially test
 `OP_CONSTANT` / binary ops via extracted expectations or shared fixtures.
@@ -139,20 +148,24 @@ smoke `arith.lox` results.
 
 ---
 
-### Phase 2 — S1–S2 statements + environments
+### Phase 2 — S1–S2 statements + environments — **done**
 
 **Deliverables**
 
-- `Stmt` + environment (name → value for globals; later slot environments).
-- Big-step `exec` producing `(Env × Trace)`.
-- Theorems: congruence / substitution lemmas as needed; example scripts proved
-  by `native_decide` / simplification where feasible.
+- `Stmt` (`print` / `var` / `expr` / `block`) + scoped `State` frames.
+- Strings + string `+` in `Value` / `evalBinOp`.
+- Variables and assignment in `Expr`; `Eval σ e v σ'` threads assigns.
+- Big-step Prop `Exec` / `Execs` and `execIn` / `runProgram` oracle.
+- Conformance: `vars.lox` → `["hi", "hi!"]` via `native_decide`.
 
 **Helps C how:** reference for `print` traces and global/local variable
 semantics before bytecode enters.
 
 **Exit criteria:** Lean can execute S2 programs to a trace; traces documented
 alongside `tests/smoke/vars.lox`.
+
+**Deferred:** `Exec ↔ execIn` equivalence proofs (mutual induction); resolve
+slots (Phase 3).
 
 ---
 
@@ -307,24 +320,24 @@ C tree stays authoritative for the shipping VM; `formal/` must not import C.
 
 ## 9. Proposed first implementation slice (after plan approval)
 
-When moving from plan → code, do **only Phase 0 + Phase 1**:
+Phases 0–2 are **done**. Next implementation slice is **Phase 3 only**:
 
-1. Add `formal/` Lake project + flake hooks.
-2. Prove expression `compile_correct` for S0.
-3. Add 2–3 shared numeric fixtures consumed by an existing or tiny C test.
-
-Do **not** start Resolve/VM proofs in the same PR.
+1. Resolve pass model (`ResolvedExpr` / binding info) for S2.
+2. Soundness / selected failure cases; mirror in C resolve tests where useful.
+3. Do **not** start emit+VM preservation for statements in the same PR (Phase 4).
 
 ## 10. Open decisions
 
-Resolved at Phase 0 (see also `docs/formal/README.md`):
+Resolved at Phase 0–2 (see also `docs/formal/README.md`):
 
 1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
    in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
 2. **Monorepo vs submodule:** monorepo `formal/`.
-3. **Big-step-only until S3?** **Yes** (`Clox.Eval.evalStyle`).
-4. **Print trace representation:** deferred to Phase 2; prefer structured
-   `Value` then render for smoke.
+3. **Big-step-only until S3?** **Yes**. Form: inductive **Prop with `State`**
+   (`Eval σ e v σ'`, `Exec σ s σ' t`); oracles are derived / companion, not the
+   sole definition of meaning. Shape may still be revised.
+4. **Print trace representation:** `Trace := List Value`, render with
+   `Value.toPrintString` for smoke.
 5. **Parser in Lean?** **No** until at least Phase 4; hand-build ASTs in Lean;
    C parser stays separately tested.
 
@@ -332,5 +345,7 @@ Resolved at Phase 0 (see also `docs/formal/README.md`):
 
 | Phase | Status | Notes |
 |-------|--------|-------|
-| 0 | Done (scaffold) | Lake + flake Lean; empty modules |
-| 1+ | Not started | |
+| 0 | Done | Lake + flake Lean; module tree |
+| 1 | Done | S0 `Eval` Prop + `compile_correct`; arith.lox |
+| 2 | Done | S1–S2 `Exec` + scoped state; vars.lox |
+| 3+ | Not started | resolve next |
