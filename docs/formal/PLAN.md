@@ -156,7 +156,7 @@ smoke `arith.lox` results.
 - Strings + string `+` in `Value` / `evalBinOp`.
 - Variables and assignment in `Expr`; `Eval σ e v σ'` threads assigns.
 - Big-step Prop `Exec` / `Execs` and `execIn` / `runProgram` oracle.
-- Conformance: `vars.lox` → `["hi", "hi!"]` via `native_decide`.
+- Conformance: `vars.lox` → `["hi", "hi!"]` via `simp`/`rfl`.
 
 **Helps C how:** reference for `print` traces and global/local variable
 semantics before bytecode enters.
