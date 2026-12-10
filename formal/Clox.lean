@@ -16,5 +16,5 @@ import Clox.Conformance
 
 Lean 4 model of clox-two semantics. See `docs/formal/PLAN.md`.
 
-Phase 3: S2 resolve pass (`Binding` annotations) + erasure theorem.
+Phase 4: S2 resolve → emit → VM preserves Exec print traces.
 -/

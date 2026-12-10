@@ -5,7 +5,7 @@ Goal: use Lean to specify **evaluation** and **compilation** semantics aligned w
 clox-two’s passes, prove preservation between stages, and use that model as a
 **specification / oracle** that helps validate the C implementation.
 
-**Status:** Phase 0–3 done · next = Phase 4 (emit+VM preservation). Design may still be revised.
+**Status:** Phase 0–4 done (S2 gated) · next = Phase 5 (functions) or S3 control in emit. Design may still be revised.
 
 Related C pipeline: [ARCHITECTURE.md](../ARCHITECTURE.md), [DESIGN.md](../DESIGN.md).
 
@@ -192,21 +192,26 @@ vs name lookup equivalence beyond erasure.
 
 ---
 
-### Phase 4 — Emit + VM for S2–S3 (bytecode preservation)
+### Phase 4 — Emit + VM for S2–S3 (bytecode preservation) — **done (S2)**
 
 **Deliverables**
 
-- Idealized `Chunk` / opcodes (subset of `chunk.h`).
-- `emit : ResolvedStmt → Chunk`.
-- VM small-step or fueled interpreter.
-- Main theorem (S2 or S3):  
-  `eval p = ok t → run (emit (resolve! p)) = ok t`.
+- Idealized `Chunk` opcodes: expr ops + `get/setLocal`, `get/set/defineGlobal`,
+  `print`, `pop`.
+- `emitProgram` on `ResolvedStmt`; `compileProgram = resolve; emit`.
+- VM `Config` (stack / slots / globals / trace) + `runCode`.
+- Fixture preservation (`simp`/`rfl`, no `native_decide`):
+  - `vars.lox`: `runProgram = runCode progVarsCode`
+  - `{ var a = 1; print a; }` → `[1]` through compile pipeline
 
-**Helps C how:** this is the core “compiler correctness” claim for the
-two-pass design; guides `compiler.c` / `vm.c` refactors.
+**Helps C how:** the core “compiler correctness” claim for the two-pass
+design on the S2 gate; guides `compiler.c` / `vm.c` refactors.
 
 **Exit criteria:** preservation for the gated subset; divergence/`while`
 handled via fuel or separate “terminating programs” hypothesis initially.
+
+**Deferred:** S3 control-flow opcodes (`jump` / `loop`); a general
+∀-program preservation theorem beyond fixtures.
 
 ---
 
@@ -324,15 +329,16 @@ C tree stays authoritative for the shipping VM; `formal/` must not import C.
 
 ## 9. Proposed first implementation slice (after plan approval)
 
-Phases 0–3 are **done**. Next implementation slice is **Phase 4 only**:
+Phases 0–4 (S2) are **done**. Next slice options:
 
-1. Emit resolved S2 statements to idealized bytecode + VM run.
-2. Preservation: successful exec/eval traces match `run (emit (resolve! p))`.
-3. Do **not** start functions/closures in the same PR (Phase 5–6).
+1. **Phase 5:** functions (no closures) — preferred roadmap order, or
+2. Extend Phase 4 with S3 `if`/`while` jumps before functions.
+
+Do **not** mix both in one PR.
 
 ## 10. Open decisions
 
-Resolved at Phase 0–3 (see also `docs/formal/README.md`):
+Resolved at Phase 0–4 (see also `docs/formal/README.md`):
 
 1. **Lean version pin:** nixpkgs (`nixos-24.11`) `lean4` **v4.10.0**, mirrored
    in `formal/lean-toolchain`. Prefer flake `PATH` over a separate Elan install.
@@ -355,4 +361,5 @@ Resolved at Phase 0–3 (see also `docs/formal/README.md`):
 | 1 | Done | S0 `Eval` Prop + `compile_correct`; arith.lox |
 | 2 | Done | S1–S2 `Exec` + scoped state; vars.lox |
 | 3 | Done | S2 resolve + erasure (expr); test_resolve |
-| 4+ | Not started | emit+VM preservation next |
+| 4 | Done (S2) | emit+VM; vars.lox preservation fixtures |
+| 5+ | Not started | functions next (or S3 jumps) |
