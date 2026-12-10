@@ -40,7 +40,8 @@ inductive ResolvedExpr where
 inductive ResolvedStmt where
   | expr    : ResolvedExpr → ResolvedStmt
   | print   : ResolvedExpr → ResolvedStmt
-  | varDecl : String → ResolvedExpr → ResolvedStmt
+  /-- `bind` is `.global` or `.local slot` for the declared name. -/
+  | varDecl : String → Binding → ResolvedExpr → ResolvedStmt
   | block   : List ResolvedStmt → ResolvedStmt
   deriving Repr
 
@@ -134,7 +135,7 @@ mutual
 def eraseStmt : ResolvedStmt → Stmt
   | .expr e => .expr (eraseExpr e)
   | .print e => .print (eraseExpr e)
-  | .varDecl x e => .varDecl x (eraseExpr e)
+  | .varDecl x _ e => .varDecl x (eraseExpr e)
   | .block body => .block (eraseStmts body)
 
 def eraseStmts : List ResolvedStmt → List Stmt
@@ -195,6 +196,9 @@ def resolveStmtsN : Nat → RState → List Stmt →
               | .error err => .error err
               | .ok (rr, σ₂) => pure (.print re :: rr, σ₂)
       | .varDecl x e =>
+          let bind : Binding :=
+            if σ.scopeDepth = 0 then .global
+            else .local σ.locals.length  -- next slot after declare
           match declare σ x with
           | .error err => .error err
           | .ok σ₁ =>
@@ -203,7 +207,7 @@ def resolveStmtsN : Nat → RState → List Stmt →
               | .ok (re, σ₂) =>
                   match resolveStmtsN fuel (define σ₂) rest with
                   | .error err => .error err
-                  | .ok (rr, σ₃) => pure (.varDecl x re :: rr, σ₃)
+                  | .ok (rr, σ₃) => pure (.varDecl x bind re :: rr, σ₃)
       | .block body =>
           match resolveStmtsN fuel (beginScope σ) body with
           | .error err => .error err

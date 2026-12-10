@@ -7,6 +7,8 @@ import Clox.VM
 import Clox.State
 import Clox.Resolve
 import Clox.Chunk
+import Clox.Compile
+import Clox.Proofs.Preserve
 
 /-!
 # Conformance fixtures (Phase 1–3)
@@ -138,7 +140,8 @@ theorem dup_local_fails :
 
 def progVarsBindings : Option (Binding × Binding) :=
   match resolveProgram Syntax.prog_vars with
-  | .ok [.varDecl _ _, .print (.var _ ba), .block [.varDecl _ _, .print (.var _ bb)]] =>
+  | .ok [.varDecl _ _ _, .print (.var _ ba),
+          .block [.varDecl _ _ _, .print (.var _ bb)]] =>
       some (ba, bb)
   | _ => none
 
@@ -146,10 +149,22 @@ theorem prog_vars_bindings :
     progVarsBindings = some (.global, .local 1) :=
   rfl
 
+/-! ## Phase 4: resolve → emit → VM (`vars.lox`) -/
+
+open Clox.Compile Clox.Proofs.Preserve
+
+theorem vars_vm_matches_exec :
+    match compileProgram Syntax.prog_vars with
+    | .ok code => runCode code = runProgram Syntax.prog_vars
+    | .error _ => False := by
+  simp [compileProgram_prog_vars, runCode_prog_vars_code, runProgram_prog_vars]
+
 #eval resolvePrintBinding prog_local_print
 #eval resolvePrintBinding prog_global_print
 #eval resolveProgram prog_self_init
 #eval resolveProgram prog_dup_local
 #eval progVarsBindings
+#eval compileProgram Syntax.prog_vars
 
 end Clox.Conformance
+
