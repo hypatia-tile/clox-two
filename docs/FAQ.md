@@ -27,7 +27,9 @@ stores the head in `vm->compiler` for `mark_compiler_roots()`. That field is
 `nullptr` outside compilation — it is not a second global VM.
 
 See [VM_SPLIT.md](VM_SPLIT.md) for the plan to move that session off `VM`
-and to separate the heap from the interpreter.
+and to separate the heap from the interpreter. The same note records that
+this is preparation for a later semantic / type-check layer, not the type
+system itself.
 
 ## Why doesn’t the AST use the GC allocator?
 
