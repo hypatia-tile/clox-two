@@ -64,6 +64,17 @@ Record medians before/after refactors. Commit raw CSV only when documenting a
 deliberate performance change under `docs/bench/` — do not treat noisy CI times
 as pass/fail gates yet. Example: [docs/bench/pointerize-compare.md](bench/pointerize-compare.md).
 
+## CI
+
+GitHub Actions workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
+runs on pushes to `main` and on pull requests:
+
+1. Enter the flake dev shell (`nix develop`).
+2. `meson setup` / `meson compile` / `meson test` (unit + smoke).
+3. `nix build .#default` for the release package.
+
+Benchmarks are **not** part of CI. They stay local / manual (`meson test --benchmark`).
+
 ## Conventions while refactoring
 
 1. Keep `meson test` green on every commit when practical.

@@ -58,7 +58,7 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 
 ## PR checklist
 
-- [ ] `meson test` passes (unit + smoke)
+- [ ] `meson test` passes (unit + smoke); GitHub Actions CI should be green
 - [ ] New behavior / bugfixes include a regression test when practical
 - [ ] Docs updated if behavior or conventions changed
 - [ ] Conventional commits on the branch
