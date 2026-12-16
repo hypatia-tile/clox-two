@@ -12,12 +12,14 @@
 *~
 .DS_Store
 .vscode/
+/.cache/
 .idea/
 *.swp
 
 # Nix
 result
 result-*
+/.direnv/
 
 # Coverage / sanitizers
 *.gcda
