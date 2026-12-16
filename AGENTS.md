@@ -46,6 +46,9 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 - All project docs are **English** (`README.md`, `docs/*`, `AGENTS.md`).
 - Readers know C basics (pointers, `malloc`). For everything else, prefer a short note plus a link over a long tutorial.
 - Design decisions go in `docs/DESIGN.md`; Q&A in `docs/FAQ.md`.
+  Record the decision and its history in the same pull request as the change;
+  see [.claude/skills/record-decision/SKILL.md](.claude/skills/record-decision/SKILL.md)
+  for when, where and how.
 
 ## Code style
 
