@@ -29,6 +29,7 @@ jobs:
           nix develop -c bash -c '
             set -euo pipefail
             meson setup build
+            ninja -C build clang-format-check
             meson compile -C build
             meson test -C build --print-errorlogs
           '
