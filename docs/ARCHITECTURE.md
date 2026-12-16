@@ -48,8 +48,25 @@ source text
 
 Pointer style: pass `Scanner*` / `Heap*` / `VM*` explicitly rather than
 file-scope globals (see `docs/FAQ.md`). Headers forward-declare `Heap` and
-`VM` where needed to avoid include cycles. The split of `Heap` / `VM` /
-`Compiler` is in [VM_SPLIT.md](VM_SPLIT.md).
+`VM` where needed to avoid include cycles.
+
+## Ownership
+
+| Type | Owns | Takes |
+|------|------|-------|
+| `Heap` (embedded in `VM`) | every `Obj*`, intern table, allocation, GC storage, temp / compile roots | — |
+| `Compiler` (stack, one `compile()`) | emit nest (`EmitFun*`), emit errors | `Heap*` only |
+| `VM` | stack, frames, `globals`, `init_string`, open upvalues | its `Heap` |
+
+A garbage collection:
+
+1. marks the heap's temp roots and the in-flight `EmitFun*` chain;
+2. calls the registered client root marker (`mark_vm_roots`: stack,
+   frames, globals, open upvalues, `init_string`);
+3. traces and sweeps the heap.
+
+Why the heap calls back instead of knowing `VM`: see
+[FAQ](FAQ.md#why-does-heap-take-a-root-marker-callback).
 
 ## Call pipeline
 

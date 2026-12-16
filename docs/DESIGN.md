@@ -26,8 +26,8 @@ unit testing easier:
 | **1. Parse** | source text | AST (`Expr` / `Stmt`) |
 | **2. Resolve + emit** | AST | `Chunk` of bytecode (+ nested function chunks) |
 
-A later `check` pass, if added, sits after resolve and before emit. It is
-not implemented yet. See [VM_SPLIT.md](VM_SPLIT.md).
+A later `check` pass would sit after resolve and before emit; see
+[Later: typed clox](#later-typed-clox).
 
 Resolution walks the AST once, annotating each variable use with a
 *slot depth* (local) or *upvalue index* (closed-over). Emission then walks
@@ -80,9 +80,11 @@ Keep ownership boring so readers can audit leaks by eye:
 - During emit, a stack `Compiler` owns the in-flight `EmitFun` list and
   emit errors. `heap->compiler_roots` holds that `EmitFun*` head only so
   the GC can mark half-built functions; it is `nullptr` outside `compile()`.
-  Compile-time temporaries use `heap_push_temp`. See [VM_SPLIT.md](VM_SPLIT.md).
-  That split is a standalone ownership refactor; a later typed-clox `check`
-  pass should sit after resolve and should not need `VM*`.
+  Compile-time temporaries use `heap_push_temp`, not the VM stack.
+- Each layer takes the **narrowest pointer** that fits its job. The
+  compiler sees `Heap*` only and never the stack or frames. `VM*` appears
+  only at the top (`interpret`, `main`). See
+  [ARCHITECTURE.md](ARCHITECTURE.md#ownership) for the full table.
 
 ## Error handling
 
@@ -101,6 +103,21 @@ When emitting a subclass, the compiler opens a synthetic scope for the
 `super` incorrectly treats a top-level class as a local and emits
 `OP_GET_LOCAL 0` (the script closure) for `OP_METHOD`, which corrupts the
 heap. The emitter therefore records `class_is_local` up front.
+
+## Later: typed clox
+
+The longer-term aim is a semantic layer that rejects ill-typed programs
+before emit:
+
+```
+parse → resolve → check → emit → VM
+```
+
+`check` reads the AST and its resolve annotations. It may allocate or
+intern through `Heap*`, and registers its own root marker if it needs one;
+it does not take `VM*`. The type vocabulary, whether types annotate the
+existing AST or build a separate tree, and how much runtime checking stays
+are all undecided.
 
 ## Non-goals for v1
 
