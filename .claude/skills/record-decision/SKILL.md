@@ -10,5 +10,6 @@ Docs (`docs/`, `README.md`, `AGENTS.md`, `.claude/skills/`) describe clox-two as
 - Explain a choice only when it teaches: a reader would ask "why not the obvious way?",
   it diverges from the book, or it hides a trap. Say the constraint, the choice, and why.
 - No history: no PR numbers, dates, "used to", or what was tried. `git log` has it.
+- While editing a file, rewrite nearby history into the present tense too.
 - An in-progress plan may get its own `docs/<TOPIC>.md`; when done, fold what is
   still true into the other docs and delete it.
