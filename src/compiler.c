@@ -23,91 +23,96 @@ typedef struct EmitFun {
   Stmt* stmt; // nullptr for the top-level script
 } EmitFun;
 
-static bool emit_had_error = false;
+struct Compiler {
+  VM* vm;
+  EmitFun* current;
+  bool had_error;
+};
 
-static EmitFun* current(VM* vm) {
-  return (EmitFun*)vm->compiler;
+static void set_current(Compiler* c, EmitFun* fun) {
+  c->current = fun;
+  c->vm->compiler_roots = fun;
 }
 
-static Chunk* current_chunk(VM* vm) {
-  return &current(vm)->function->chunk;
+static Chunk* current_chunk(Compiler* c) {
+  return &c->current->function->chunk;
 }
 
-static void error_line(int line, const char* message) {
+static void error_line(Compiler* c, int line, const char* message) {
   fprintf(stderr, "[line %d] Error: %s\n", line, message);
-  emit_had_error = true;
+  c->had_error = true;
 }
 
-static void emit_byte(VM* vm, uint8_t byte, int line) {
-  write_chunk(vm, current_chunk(vm), byte, line);
+static void emit_byte(Compiler* c, uint8_t byte, int line) {
+  write_chunk(c->vm, current_chunk(c), byte, line);
 }
 
-static void emit_bytes(VM* vm, uint8_t b1, uint8_t b2, int line) {
-  emit_byte(vm, b1, line);
-  emit_byte(vm, b2, line);
+static void emit_bytes(Compiler* c, uint8_t b1, uint8_t b2, int line) {
+  emit_byte(c, b1, line);
+  emit_byte(c, b2, line);
 }
 
-static void emit_loop(VM* vm, int loop_start, int line) {
-  emit_byte(vm, OP_LOOP, line);
-  int offset = current_chunk(vm)->count - loop_start + 2;
+static void emit_loop(Compiler* c, int loop_start, int line) {
+  emit_byte(c, OP_LOOP, line);
+  int offset = current_chunk(c)->count - loop_start + 2;
   if (offset > UINT16_MAX) {
-    error_line(line, "Loop body too large.");
+    error_line(c, line, "Loop body too large.");
   }
-  emit_byte(vm, (uint8_t)((offset >> 8) & 0xff), line);
-  emit_byte(vm, (uint8_t)(offset & 0xff), line);
+  emit_byte(c, (uint8_t)((offset >> 8) & 0xff), line);
+  emit_byte(c, (uint8_t)(offset & 0xff), line);
 }
 
-static int emit_jump(VM* vm, uint8_t instruction, int line) {
-  emit_byte(vm, instruction, line);
-  emit_byte(vm, 0xff, line);
-  emit_byte(vm, 0xff, line);
-  return current_chunk(vm)->count - 2;
+static int emit_jump(Compiler* c, uint8_t instruction, int line) {
+  emit_byte(c, instruction, line);
+  emit_byte(c, 0xff, line);
+  emit_byte(c, 0xff, line);
+  return current_chunk(c)->count - 2;
 }
 
-static void patch_jump(VM* vm, int offset) {
-  int jump = current_chunk(vm)->count - offset - 2;
+static void patch_jump(Compiler* c, int offset) {
+  int jump = current_chunk(c)->count - offset - 2;
   if (jump > UINT16_MAX) {
-    error_line(0, "Too much code to jump over.");
+    error_line(c, 0, "Too much code to jump over.");
   }
-  current_chunk(vm)->code[offset] = (uint8_t)((jump >> 8) & 0xff);
-  current_chunk(vm)->code[offset + 1] = (uint8_t)(jump & 0xff);
+  current_chunk(c)->code[offset] = (uint8_t)((jump >> 8) & 0xff);
+  current_chunk(c)->code[offset + 1] = (uint8_t)(jump & 0xff);
 }
 
-static uint8_t make_constant(VM* vm, Value value) {
-  int constant = add_constant(vm, current_chunk(vm), value);
+static uint8_t make_constant(Compiler* c, Value value) {
+  int constant = add_constant(c->vm, current_chunk(c), value);
   if (constant > UINT8_MAX) {
-    error_line(0, "Too many constants in one chunk.");
+    error_line(c, 0, "Too many constants in one chunk.");
     return 0;
   }
   return (uint8_t)constant;
 }
 
-static uint8_t identifier_constant(VM* vm, Token* name) {
-  return make_constant(vm, OBJ_VAL(copy_string(vm, name->start, name->length)));
+static uint8_t identifier_constant(Compiler* c, Token* name) {
+  return make_constant(c, OBJ_VAL(copy_string(c->vm, name->start, name->length)));
 }
 
-static void emit_begin_scope(VM* vm) {
-  current(vm)->scope_depth++;
+static void emit_begin_scope(Compiler* c) {
+  c->current->scope_depth++;
 }
 
-static void emit_end_scope(VM* vm, int line) {
-  EmitFun* fun = current(vm);
+static void emit_end_scope(Compiler* c, int line) {
+  EmitFun* fun = c->current;
   while (fun->local_count > 0 &&
          fun->locals[fun->local_count - 1].depth == fun->scope_depth) {
     if (fun->locals[fun->local_count - 1].is_captured) {
-      emit_byte(vm, OP_CLOSE_UPVALUE, line);
+      emit_byte(c, OP_CLOSE_UPVALUE, line);
     } else {
-      emit_byte(vm, OP_POP, line);
+      emit_byte(c, OP_POP, line);
     }
     fun->local_count--;
   }
   fun->scope_depth--;
 }
 
-static void emit_add_local(VM* vm, bool is_captured) {
-  EmitFun* fun = current(vm);
+static void emit_add_local(Compiler* c, bool is_captured) {
+  EmitFun* fun = c->current;
   if (fun->local_count >= UINT8_COUNT) {
-    error_line(0, "Too many local variables in function.");
+    error_line(c, 0, "Too many local variables in function.");
     return;
   }
   EmitLocal* local = &fun->locals[fun->local_count++];
@@ -115,45 +120,45 @@ static void emit_add_local(VM* vm, bool is_captured) {
   local->depth = fun->scope_depth;
 }
 
-static void emit_expr(VM* vm, Expr* expr);
-static void emit_stmt(VM* vm, Stmt* stmt);
-static void emit_function(VM* vm, Stmt* stmt);
+static void emit_expr(Compiler* c, Expr* expr);
+static void emit_stmt(Compiler* c, Stmt* stmt);
+static void emit_function(Compiler* c, Stmt* stmt);
 
-static void emit_named_get(VM* vm, ResolveInfo* info, Token* name, int line) {
+static void emit_named_get(Compiler* c, ResolveInfo* info, Token* name, int line) {
   switch (info->kind) {
     case RESOLVE_LOCAL:
-      emit_bytes(vm, OP_GET_LOCAL, (uint8_t)info->index, line);
+      emit_bytes(c, OP_GET_LOCAL, (uint8_t)info->index, line);
       break;
     case RESOLVE_UPVALUE:
-      emit_bytes(vm, OP_GET_UPVALUE, (uint8_t)info->index, line);
+      emit_bytes(c, OP_GET_UPVALUE, (uint8_t)info->index, line);
       break;
     case RESOLVE_GLOBAL:
-      emit_bytes(vm, OP_GET_GLOBAL, identifier_constant(vm, name), line);
+      emit_bytes(c, OP_GET_GLOBAL, identifier_constant(c, name), line);
       break;
     case RESOLVE_NONE:
-      error_line(line, "Unresolved variable.");
+      error_line(c, line, "Unresolved variable.");
       break;
   }
 }
 
-static void emit_named_set(VM* vm, ResolveInfo* info, Token* name, int line) {
+static void emit_named_set(Compiler* c, ResolveInfo* info, Token* name, int line) {
   switch (info->kind) {
     case RESOLVE_LOCAL:
-      emit_bytes(vm, OP_SET_LOCAL, (uint8_t)info->index, line);
+      emit_bytes(c, OP_SET_LOCAL, (uint8_t)info->index, line);
       break;
     case RESOLVE_UPVALUE:
-      emit_bytes(vm, OP_SET_UPVALUE, (uint8_t)info->index, line);
+      emit_bytes(c, OP_SET_UPVALUE, (uint8_t)info->index, line);
       break;
     case RESOLVE_GLOBAL:
-      emit_bytes(vm, OP_SET_GLOBAL, identifier_constant(vm, name), line);
+      emit_bytes(c, OP_SET_GLOBAL, identifier_constant(c, name), line);
       break;
     case RESOLVE_NONE:
-      error_line(line, "Unresolved variable.");
+      error_line(c, line, "Unresolved variable.");
       break;
   }
 }
 
-static void emit_expr(VM* vm, Expr* expr) {
+static void emit_expr(Compiler* c, Expr* expr) {
   if (expr == nullptr) {
     return;
   }
@@ -162,22 +167,22 @@ static void emit_expr(VM* vm, Expr* expr) {
     case EXPR_LITERAL:
       switch (expr->as.literal.kind) {
         case LIT_NIL:
-          emit_byte(vm, OP_NIL, expr->line);
+          emit_byte(c, OP_NIL, expr->line);
           break;
         case LIT_BOOL:
-          emit_byte(vm, expr->as.literal.as.boolean ? OP_TRUE : OP_FALSE,
+          emit_byte(c, expr->as.literal.as.boolean ? OP_TRUE : OP_FALSE,
                     expr->line);
           break;
         case LIT_NUMBER:
-          emit_bytes(vm, OP_CONSTANT,
-                     make_constant(vm, NUMBER_VAL(expr->as.literal.as.number)),
+          emit_bytes(c, OP_CONSTANT,
+                     make_constant(c, NUMBER_VAL(expr->as.literal.as.number)),
                      expr->line);
           break;
         case LIT_STRING: {
           ObjString* s =
-              copy_string(vm, expr->as.literal.as.string.start,
+              copy_string(c->vm, expr->as.literal.as.string.start,
                           expr->as.literal.as.string.length);
-          emit_bytes(vm, OP_CONSTANT, make_constant(vm, OBJ_VAL(s)),
+          emit_bytes(c, OP_CONSTANT, make_constant(c, OBJ_VAL(s)),
                      expr->line);
           break;
         }
@@ -185,49 +190,49 @@ static void emit_expr(VM* vm, Expr* expr) {
       break;
 
     case EXPR_GROUPING:
-      emit_expr(vm, expr->as.grouping.expression);
+      emit_expr(c, expr->as.grouping.expression);
       break;
 
     case EXPR_UNARY:
-      emit_expr(vm, expr->as.unary.right);
-      emit_byte(vm, expr->as.unary.op == TOKEN_BANG ? OP_NOT : OP_NEGATE,
+      emit_expr(c, expr->as.unary.right);
+      emit_byte(c, expr->as.unary.op == TOKEN_BANG ? OP_NOT : OP_NEGATE,
                 expr->line);
       break;
 
     case EXPR_BINARY: {
-      emit_expr(vm, expr->as.binary.left);
-      emit_expr(vm, expr->as.binary.right);
+      emit_expr(c, expr->as.binary.left);
+      emit_expr(c, expr->as.binary.right);
       int line = expr->as.binary.op_line;
       switch (expr->as.binary.op) {
         case TOKEN_BANG_EQUAL:
-          emit_bytes(vm, OP_EQUAL, OP_NOT, line);
+          emit_bytes(c, OP_EQUAL, OP_NOT, line);
           break;
         case TOKEN_EQUAL_EQUAL:
-          emit_byte(vm, OP_EQUAL, line);
+          emit_byte(c, OP_EQUAL, line);
           break;
         case TOKEN_GREATER:
-          emit_byte(vm, OP_GREATER, line);
+          emit_byte(c, OP_GREATER, line);
           break;
         case TOKEN_GREATER_EQUAL:
-          emit_bytes(vm, OP_LESS, OP_NOT, line);
+          emit_bytes(c, OP_LESS, OP_NOT, line);
           break;
         case TOKEN_LESS:
-          emit_byte(vm, OP_LESS, line);
+          emit_byte(c, OP_LESS, line);
           break;
         case TOKEN_LESS_EQUAL:
-          emit_bytes(vm, OP_GREATER, OP_NOT, line);
+          emit_bytes(c, OP_GREATER, OP_NOT, line);
           break;
         case TOKEN_PLUS:
-          emit_byte(vm, OP_ADD, line);
+          emit_byte(c, OP_ADD, line);
           break;
         case TOKEN_MINUS:
-          emit_byte(vm, OP_SUBTRACT, line);
+          emit_byte(c, OP_SUBTRACT, line);
           break;
         case TOKEN_STAR:
-          emit_byte(vm, OP_MULTIPLY, line);
+          emit_byte(c, OP_MULTIPLY, line);
           break;
         case TOKEN_SLASH:
-          emit_byte(vm, OP_DIVIDE, line);
+          emit_byte(c, OP_DIVIDE, line);
           break;
         default:
           break;
@@ -237,97 +242,97 @@ static void emit_expr(VM* vm, Expr* expr) {
 
     case EXPR_LOGICAL:
       if (expr->as.logical.op == TOKEN_AND) {
-        emit_expr(vm, expr->as.logical.left);
-        int end = emit_jump(vm, OP_JUMP_IF_FALSE, expr->line);
-        emit_byte(vm, OP_POP, expr->line);
-        emit_expr(vm, expr->as.logical.right);
-        patch_jump(vm, end);
+        emit_expr(c, expr->as.logical.left);
+        int end = emit_jump(c, OP_JUMP_IF_FALSE, expr->line);
+        emit_byte(c, OP_POP, expr->line);
+        emit_expr(c, expr->as.logical.right);
+        patch_jump(c, end);
       } else {
-        emit_expr(vm, expr->as.logical.left);
-        int else_jump = emit_jump(vm, OP_JUMP_IF_FALSE, expr->line);
-        int end = emit_jump(vm, OP_JUMP, expr->line);
-        patch_jump(vm, else_jump);
-        emit_byte(vm, OP_POP, expr->line);
-        emit_expr(vm, expr->as.logical.right);
-        patch_jump(vm, end);
+        emit_expr(c, expr->as.logical.left);
+        int else_jump = emit_jump(c, OP_JUMP_IF_FALSE, expr->line);
+        int end = emit_jump(c, OP_JUMP, expr->line);
+        patch_jump(c, else_jump);
+        emit_byte(c, OP_POP, expr->line);
+        emit_expr(c, expr->as.logical.right);
+        patch_jump(c, end);
       }
       break;
 
     case EXPR_VARIABLE:
-      emit_named_get(vm, &expr->resolve, &expr->as.variable.name, expr->line);
+      emit_named_get(c, &expr->resolve, &expr->as.variable.name, expr->line);
       break;
 
     case EXPR_ASSIGN:
-      emit_expr(vm, expr->as.assign.value);
-      emit_named_set(vm, &expr->resolve, &expr->as.assign.name, expr->line);
+      emit_expr(c, expr->as.assign.value);
+      emit_named_set(c, &expr->resolve, &expr->as.assign.name, expr->line);
       break;
 
     case EXPR_CALL: {
       // Optimize method calls: obj.method(args) → INVOKE
       if (expr->as.call.callee->type == EXPR_GET) {
         Expr* get = expr->as.call.callee;
-        emit_expr(vm, get->as.get.object);
+        emit_expr(c, get->as.get.object);
         for (int i = 0; i < expr->as.call.arg_count; i++) {
-          emit_expr(vm, expr->as.call.args[i]);
+          emit_expr(c, expr->as.call.args[i]);
         }
-        emit_byte(vm, OP_INVOKE, expr->line);
-        emit_byte(vm, identifier_constant(vm, &get->as.get.name), expr->line);
-        emit_byte(vm, (uint8_t)expr->as.call.arg_count, expr->line);
+        emit_byte(c, OP_INVOKE, expr->line);
+        emit_byte(c, identifier_constant(c, &get->as.get.name), expr->line);
+        emit_byte(c, (uint8_t)expr->as.call.arg_count, expr->line);
         break;
       }
       // Optimize super.method(args) → SUPER_INVOKE
       if (expr->as.call.callee->type == EXPR_SUPER) {
         Expr* sup = expr->as.call.callee;
-        emit_bytes(vm, OP_GET_LOCAL, 0, expr->line); // this
+        emit_bytes(c, OP_GET_LOCAL, 0, expr->line); // this
         Token super_tok = {.type = TOKEN_SUPER,
                            .start = "super",
                            .length = 5,
                            .line = expr->line};
-        emit_named_get(vm, &sup->resolve, &super_tok, expr->line);
+        emit_named_get(c, &sup->resolve, &super_tok, expr->line);
         for (int i = 0; i < expr->as.call.arg_count; i++) {
-          emit_expr(vm, expr->as.call.args[i]);
+          emit_expr(c, expr->as.call.args[i]);
         }
-        emit_byte(vm, OP_SUPER_INVOKE, expr->line);
-        emit_byte(vm, identifier_constant(vm, &sup->as.super_.method),
+        emit_byte(c, OP_SUPER_INVOKE, expr->line);
+        emit_byte(c, identifier_constant(c, &sup->as.super_.method),
                   expr->line);
-        emit_byte(vm, (uint8_t)expr->as.call.arg_count, expr->line);
+        emit_byte(c, (uint8_t)expr->as.call.arg_count, expr->line);
         break;
       }
 
-      emit_expr(vm, expr->as.call.callee);
+      emit_expr(c, expr->as.call.callee);
       for (int i = 0; i < expr->as.call.arg_count; i++) {
-        emit_expr(vm, expr->as.call.args[i]);
+        emit_expr(c, expr->as.call.args[i]);
       }
-      emit_bytes(vm, OP_CALL, (uint8_t)expr->as.call.arg_count, expr->line);
+      emit_bytes(c, OP_CALL, (uint8_t)expr->as.call.arg_count, expr->line);
       break;
     }
 
     case EXPR_GET:
-      emit_expr(vm, expr->as.get.object);
-      emit_bytes(vm, OP_GET_PROPERTY,
-                 identifier_constant(vm, &expr->as.get.name), expr->line);
+      emit_expr(c, expr->as.get.object);
+      emit_bytes(c, OP_GET_PROPERTY,
+                 identifier_constant(c, &expr->as.get.name), expr->line);
       break;
 
     case EXPR_SET:
-      emit_expr(vm, expr->as.set.object);
-      emit_expr(vm, expr->as.set.value);
-      emit_bytes(vm, OP_SET_PROPERTY,
-                 identifier_constant(vm, &expr->as.set.name), expr->line);
+      emit_expr(c, expr->as.set.object);
+      emit_expr(c, expr->as.set.value);
+      emit_bytes(c, OP_SET_PROPERTY,
+                 identifier_constant(c, &expr->as.set.name), expr->line);
       break;
 
     case EXPR_THIS:
-      emit_named_get(vm, &expr->resolve, &expr->as.this_.keyword, expr->line);
+      emit_named_get(c, &expr->resolve, &expr->as.this_.keyword, expr->line);
       break;
 
     case EXPR_SUPER: {
-      emit_bytes(vm, OP_GET_LOCAL, 0, expr->line); // this
+      emit_bytes(c, OP_GET_LOCAL, 0, expr->line); // this
       Token super_tok = {.type = TOKEN_SUPER,
                          .start = "super",
                          .length = 5,
                          .line = expr->line};
-      emit_named_get(vm, &expr->resolve, &super_tok, expr->line);
-      emit_bytes(vm, OP_GET_SUPER,
-                 identifier_constant(vm, &expr->as.super_.method), expr->line);
+      emit_named_get(c, &expr->resolve, &super_tok, expr->line);
+      emit_bytes(c, OP_GET_SUPER,
+                 identifier_constant(c, &expr->as.super_.method), expr->line);
       break;
     }
   }
@@ -337,197 +342,197 @@ static bool is_init_name(Token* name) {
   return name->length == 4 && memcmp(name->start, "init", 4) == 0;
 }
 
-static void emit_stmt(VM* vm, Stmt* stmt) {
+static void emit_stmt(Compiler* c, Stmt* stmt) {
   if (stmt == nullptr) {
     return;
   }
 
-  EmitFun* fun = current(vm);
+  EmitFun* fun = c->current;
 
   switch (stmt->type) {
     case STMT_EXPRESSION:
-      emit_expr(vm, stmt->as.expression.expression);
-      emit_byte(vm, OP_POP, stmt->line);
+      emit_expr(c, stmt->as.expression.expression);
+      emit_byte(c, OP_POP, stmt->line);
       break;
 
     case STMT_PRINT:
-      emit_expr(vm, stmt->as.print.expression);
-      emit_byte(vm, OP_PRINT, stmt->line);
+      emit_expr(c, stmt->as.print.expression);
+      emit_byte(c, OP_PRINT, stmt->line);
       break;
 
     case STMT_VAR:
       if (stmt->as.var.initializer != nullptr) {
-        emit_expr(vm, stmt->as.var.initializer);
+        emit_expr(c, stmt->as.var.initializer);
       } else {
-        emit_byte(vm, OP_NIL, stmt->line);
+        emit_byte(c, OP_NIL, stmt->line);
       }
       if (fun->scope_depth == 0) {
-        emit_bytes(vm, OP_DEFINE_GLOBAL,
-                   identifier_constant(vm, &stmt->as.var.name), stmt->line);
+        emit_bytes(c, OP_DEFINE_GLOBAL,
+                   identifier_constant(c, &stmt->as.var.name), stmt->line);
       } else {
-        emit_add_local(vm, false);
+        emit_add_local(c, false);
       }
       break;
 
     case STMT_BLOCK:
-      emit_begin_scope(vm);
+      emit_begin_scope(c);
       for (int i = 0; i < stmt->as.block.count; i++) {
-        emit_stmt(vm, stmt->as.block.statements[i]);
+        emit_stmt(c, stmt->as.block.statements[i]);
       }
-      emit_end_scope(vm, stmt->line);
+      emit_end_scope(c, stmt->line);
       break;
 
     case STMT_IF: {
-      emit_expr(vm, stmt->as.if_.condition);
-      int then_jump = emit_jump(vm, OP_JUMP_IF_FALSE, stmt->line);
-      emit_byte(vm, OP_POP, stmt->line);
-      emit_stmt(vm, stmt->as.if_.then_branch);
-      int else_jump = emit_jump(vm, OP_JUMP, stmt->line);
-      patch_jump(vm, then_jump);
-      emit_byte(vm, OP_POP, stmt->line);
-      emit_stmt(vm, stmt->as.if_.else_branch);
-      patch_jump(vm, else_jump);
+      emit_expr(c, stmt->as.if_.condition);
+      int then_jump = emit_jump(c, OP_JUMP_IF_FALSE, stmt->line);
+      emit_byte(c, OP_POP, stmt->line);
+      emit_stmt(c, stmt->as.if_.then_branch);
+      int else_jump = emit_jump(c, OP_JUMP, stmt->line);
+      patch_jump(c, then_jump);
+      emit_byte(c, OP_POP, stmt->line);
+      emit_stmt(c, stmt->as.if_.else_branch);
+      patch_jump(c, else_jump);
       break;
     }
 
     case STMT_WHILE: {
-      int loop_start = current_chunk(vm)->count;
-      emit_expr(vm, stmt->as.while_.condition);
-      int exit_jump = emit_jump(vm, OP_JUMP_IF_FALSE, stmt->line);
-      emit_byte(vm, OP_POP, stmt->line);
-      emit_stmt(vm, stmt->as.while_.body);
-      emit_loop(vm, loop_start, stmt->line);
-      patch_jump(vm, exit_jump);
-      emit_byte(vm, OP_POP, stmt->line);
+      int loop_start = current_chunk(c)->count;
+      emit_expr(c, stmt->as.while_.condition);
+      int exit_jump = emit_jump(c, OP_JUMP_IF_FALSE, stmt->line);
+      emit_byte(c, OP_POP, stmt->line);
+      emit_stmt(c, stmt->as.while_.body);
+      emit_loop(c, loop_start, stmt->line);
+      patch_jump(c, exit_jump);
+      emit_byte(c, OP_POP, stmt->line);
       break;
     }
 
     case STMT_RETURN:
       if (stmt->as.return_.value != nullptr) {
-        emit_expr(vm, stmt->as.return_.value);
+        emit_expr(c, stmt->as.return_.value);
       } else if (fun->stmt != nullptr &&
                  is_init_name(&fun->stmt->as.function.name)) {
-        emit_bytes(vm, OP_GET_LOCAL, 0, stmt->line);
+        emit_bytes(c, OP_GET_LOCAL, 0, stmt->line);
       } else {
-        emit_byte(vm, OP_NIL, stmt->line);
+        emit_byte(c, OP_NIL, stmt->line);
       }
-      emit_byte(vm, OP_RETURN, stmt->line);
+      emit_byte(c, OP_RETURN, stmt->line);
       break;
 
     case STMT_FUNCTION:
-      emit_function(vm, stmt);
+      emit_function(c, stmt);
       if (fun->scope_depth == 0) {
-        emit_bytes(vm, OP_DEFINE_GLOBAL,
-                   identifier_constant(vm, &stmt->as.function.name),
+        emit_bytes(c, OP_DEFINE_GLOBAL,
+                   identifier_constant(c, &stmt->as.function.name),
                    stmt->line);
       } else {
-        emit_add_local(vm, false);
+        emit_add_local(c, false);
       }
       break;
 
     case STMT_CLASS: {
       uint8_t name_constant =
-          identifier_constant(vm, &stmt->as.class_.name);
-      emit_bytes(vm, OP_CLASS, name_constant, stmt->line);
+          identifier_constant(c, &stmt->as.class_.name);
+      emit_bytes(c, OP_CLASS, name_constant, stmt->line);
 
       // Remember how the class binding was stored *before* any super scope.
       bool class_is_local = fun->scope_depth > 0;
       int class_slot = -1;
       if (class_is_local) {
-        emit_add_local(vm, false);
+        emit_add_local(c, false);
         class_slot = fun->local_count - 1;
       } else {
-        emit_bytes(vm, OP_DEFINE_GLOBAL, name_constant, stmt->line);
+        emit_bytes(c, OP_DEFINE_GLOBAL, name_constant, stmt->line);
       }
 
       if (stmt->as.class_.superclass != nullptr) {
-        emit_expr(vm, stmt->as.class_.superclass);
+        emit_expr(c, stmt->as.class_.superclass);
         if (class_is_local) {
-          emit_bytes(vm, OP_GET_LOCAL, (uint8_t)class_slot, stmt->line);
+          emit_bytes(c, OP_GET_LOCAL, (uint8_t)class_slot, stmt->line);
         } else {
-          emit_bytes(vm, OP_GET_GLOBAL, name_constant, stmt->line);
+          emit_bytes(c, OP_GET_GLOBAL, name_constant, stmt->line);
         }
-        emit_byte(vm, OP_INHERIT, stmt->line);
+        emit_byte(c, OP_INHERIT, stmt->line);
 
         // Synthetic "super" local (captured by methods that use super).
-        emit_begin_scope(vm);
-        emit_add_local(vm, true);
+        emit_begin_scope(c);
+        emit_add_local(c, true);
       }
 
       // Push class for OP_METHOD (must not use scope_depth here — the super
       // scope would make a global class look local).
       if (class_is_local) {
-        emit_bytes(vm, OP_GET_LOCAL, (uint8_t)class_slot, stmt->line);
+        emit_bytes(c, OP_GET_LOCAL, (uint8_t)class_slot, stmt->line);
       } else {
-        emit_bytes(vm, OP_GET_GLOBAL, name_constant, stmt->line);
+        emit_bytes(c, OP_GET_GLOBAL, name_constant, stmt->line);
       }
 
       for (int i = 0; i < stmt->as.class_.method_count; i++) {
         Stmt* method = stmt->as.class_.methods[i];
-        emit_function(vm, method);
-        emit_bytes(vm, OP_METHOD,
-                   identifier_constant(vm, &method->as.function.name),
+        emit_function(c, method);
+        emit_bytes(c, OP_METHOD,
+                   identifier_constant(c, &method->as.function.name),
                    method->line);
       }
 
-      emit_byte(vm, OP_POP, stmt->line); // pop class
+      emit_byte(c, OP_POP, stmt->line); // pop class
 
       if (stmt->as.class_.superclass != nullptr) {
-        emit_end_scope(vm, stmt->line); // pop "super"
+        emit_end_scope(c, stmt->line); // pop "super"
       }
       break;
     }
   }
 }
 
-static void emit_function(VM* vm, Stmt* stmt) {
+static void emit_function(Compiler* c, Stmt* stmt) {
   EmitFun fun = {0};
-  fun.enclosing = current(vm);
+  fun.enclosing = c->current;
   fun.stmt = stmt;
-  fun.function = new_function(vm);
-  vm->compiler = &fun;
+  fun.function = new_function(c->vm);
+  set_current(c, &fun);
 
   fun.function->arity = stmt->as.function.param_count;
-  fun.function->name = copy_string(vm, stmt->as.function.name.start,
+  fun.function->name = copy_string(c->vm, stmt->as.function.name.start,
                                    stmt->as.function.name.length);
   fun.function->upvalue_count = stmt->as.function.upvalue_count;
 
   // Slot 0: reserved for the closure / receiver.
-  emit_add_local(vm, false);
-  emit_begin_scope(vm);
+  emit_add_local(c, false);
+  emit_begin_scope(c);
 
   for (int i = 0; i < stmt->as.function.param_count; i++) {
-    emit_add_local(vm, false);
+    emit_add_local(c, false);
   }
 
   for (int i = 0; i < stmt->as.function.body_count; i++) {
-    emit_stmt(vm, stmt->as.function.body[i]);
+    emit_stmt(c, stmt->as.function.body[i]);
   }
 
   if (is_init_name(&stmt->as.function.name)) {
-    emit_bytes(vm, OP_GET_LOCAL, 0, stmt->line);
+    emit_bytes(c, OP_GET_LOCAL, 0, stmt->line);
   } else {
-    emit_byte(vm, OP_NIL, stmt->line);
+    emit_byte(c, OP_NIL, stmt->line);
   }
-  emit_byte(vm, OP_RETURN, stmt->line);
+  emit_byte(c, OP_RETURN, stmt->line);
 
 #ifdef DEBUG_PRINT_CODE
-  if (!emit_had_error) {
-    disassemble_chunk(current_chunk(vm), fun.function->name->chars);
+  if (!c->had_error) {
+    disassemble_chunk(current_chunk(c), fun.function->name->chars);
   }
 #endif
 
   ObjFunction* function = fun.function;
-  vm->compiler = fun.enclosing;
+  set_current(c, fun.enclosing);
 
   // Emit OP_CLOSURE into the enclosing chunk.
-  emit_bytes(vm, OP_CLOSURE, make_constant(vm, OBJ_VAL(function)), stmt->line);
+  emit_bytes(c, OP_CLOSURE, make_constant(c, OBJ_VAL(function)), stmt->line);
   for (int i = 0; i < stmt->as.function.upvalue_count; i++) {
-    emit_byte(vm, stmt->as.function.upvalues[i].is_local ? 1 : 0, stmt->line);
-    emit_byte(vm, stmt->as.function.upvalues[i].index, stmt->line);
+    emit_byte(c, stmt->as.function.upvalues[i].is_local ? 1 : 0, stmt->line);
+    emit_byte(c, stmt->as.function.upvalues[i].index, stmt->line);
     if (stmt->as.function.upvalues[i].is_local) {
       uint8_t idx = stmt->as.function.upvalues[i].index;
-      EmitFun* enclosing = current(vm);
+      EmitFun* enclosing = c->current;
       if (idx < enclosing->local_count) {
         enclosing->locals[idx].is_captured = true;
       }
@@ -537,7 +542,7 @@ static void emit_function(VM* vm, Stmt* stmt) {
 
 ObjFunction* compile(VM* vm, const char* source) {
   AstProgram program = {0};
-  emit_had_error = false;
+  Compiler compiler = {.vm = vm, .current = nullptr, .had_error = false};
 
   if (!parse(source, &program)) {
     return nullptr;
@@ -549,30 +554,31 @@ ObjFunction* compile(VM* vm, const char* source) {
 
   EmitFun script = {0};
   script.function = new_function(vm);
-  vm->compiler = &script;
-  emit_add_local(vm, false); // slot 0
+  set_current(&compiler, &script);
+  emit_add_local(&compiler, false); // slot 0
 
   for (int i = 0; i < program.count; i++) {
-    emit_stmt(vm, program.statements[i]);
+    emit_stmt(&compiler, program.statements[i]);
   }
 
-  emit_byte(vm, OP_NIL, 0);
-  emit_byte(vm, OP_RETURN, 0);
+  emit_byte(&compiler, OP_NIL, 0);
+  emit_byte(&compiler, OP_RETURN, 0);
 
 #ifdef DEBUG_PRINT_CODE
-  if (!emit_had_error) {
-    disassemble_chunk(current_chunk(vm), "<script>");
+  if (!compiler.had_error) {
+    disassemble_chunk(current_chunk(&compiler), "<script>");
   }
 #endif
 
   ObjFunction* function = script.function;
-  vm->compiler = nullptr;
+  set_current(&compiler, nullptr);
   ast_free_program(&program);
-  return emit_had_error ? nullptr : function;
+  return compiler.had_error ? nullptr : function;
 }
 
 void mark_compiler_roots(VM* vm) {
-  for (EmitFun* fun = current(vm); fun != nullptr; fun = fun->enclosing) {
+  for (EmitFun* fun = (EmitFun*)vm->compiler_roots; fun != nullptr;
+       fun = fun->enclosing) {
     mark_object(vm, (Obj*)fun->function);
   }
 }

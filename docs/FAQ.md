@@ -19,17 +19,18 @@ clox-two passes pointers instead:
 We deliberately diverged from the book here. Matching the book’s global style
 is *not* a goal for this codebase.
 
-## Why is there still a compile-session pointer on `VM`?
+## Why is there still a compile root pointer on `VM`?
 
 While `compile()` runs, the GC must see function objects that are not on the
-stack yet. The emitter keeps a linked list of in-flight `EmitFun` frames and
-stores the head in `vm->compiler` for `mark_compiler_roots()`. That field is
-`nullptr` outside compilation — it is not a second global VM.
+stack yet. The emit session lives in a stack `Compiler` (`current` nest and
+`had_error`). The GC still needs a root head, so `Compiler` publishes the
+`EmitFun*` list in `vm->compiler_roots` for `mark_compiler_roots()`. That
+field is `nullptr` outside compilation — it is not the emit session and not
+a second global VM.
 
-See [VM_SPLIT.md](VM_SPLIT.md) for the plan to move that session off `VM`
-and to separate the heap from the interpreter. The same note records that
-this is preparation for a later semantic / type-check layer, not the type
-system itself.
+See [VM_SPLIT.md](VM_SPLIT.md) for the plan to separate the heap from the
+interpreter. The same note records that this is preparation for a later
+semantic / type-check layer, not the type system itself.
 
 ## Why doesn’t the AST use the GC allocator?
 

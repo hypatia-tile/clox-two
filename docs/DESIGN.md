@@ -71,12 +71,12 @@ Keep ownership boring so readers can audit leaks by eye:
 - **Chunks** are owned by `ObjFunction` objects once compilation finishes.
 - Strings are interned in the VM’s string table; equal contents share one
   `ObjString`.
-- During emit, `vm->compiler` holds the in-flight `EmitFun` list head so the
+- During emit, a stack `Compiler` owns the in-flight `EmitFun` list and
+  emit errors. `vm->compiler_roots` holds that `EmitFun*` head only so the
   GC can mark half-built functions; it is `nullptr` outside `compile()`.
-  A planned split of heap, VM, and compiler session is recorded in
-  [VM_SPLIT.md](VM_SPLIT.md). That split is a standalone ownership
-  refactor; a later typed-clox `check` pass should sit after resolve and
-  should not need `VM*`.
+  The rest of the Heap / VM split is recorded in [VM_SPLIT.md](VM_SPLIT.md).
+  That split is a standalone ownership refactor; a later typed-clox `check`
+  pass should sit after resolve and should not need `VM*`.
 
 ## Error handling
 
