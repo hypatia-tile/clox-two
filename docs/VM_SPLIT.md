@@ -164,7 +164,8 @@ without a type system.
    `Heap*`. Keep intern (`strings`) on `Heap`. Move compile-time temporary
    roots off the VM stack.
 3. **Done for now.** Leave `globals` on `VM`.
-4. Update `FAQ.md` / `DESIGN.md` to match the new ownership.
+4. **Done.** `FAQ.md`, `DESIGN.md`, and `ARCHITECTURE.md` match the new
+   ownership.
 
 Do not collapse the two-pass pipeline as part of this split.
 
@@ -194,5 +195,12 @@ Heap / VM / Compiler split.
 
 ## Status
 
-`Compiler` and `Heap` are extracted. Allocation and intern take `Heap*`.
+The Heap / VM / Compiler split is complete on `main`:
+
+- `Compiler` owns the emit session.
+- `Heap` owns objects, intern, allocation, and GC storage.
+- `VM` owns execution roots and `globals`.
+- Allocation and intern take `Heap*`. Compile takes `Heap*`.
+- `FAQ.md` / `DESIGN.md` / `ARCHITECTURE.md` describe that ownership.
+
 Typed clox remains a later layer.

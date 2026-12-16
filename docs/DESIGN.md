@@ -26,6 +26,9 @@ unit testing easier:
 | **1. Parse** | source text | AST (`Expr` / `Stmt`) |
 | **2. Resolve + emit** | AST | `Chunk` of bytecode (+ nested function chunks) |
 
+A later `check` pass, if added, sits after resolve and before emit. It is
+not implemented yet. See [VM_SPLIT.md](VM_SPLIT.md).
+
 Resolution walks the AST once, annotating each variable use with a
 *slot depth* (local) or *upvalue index* (closed-over). Emission then walks
 the same tree and writes opcodes. Forward references inside a function body
@@ -52,7 +55,7 @@ Useful background (not assumed knowledge here):
 | Topic | Book clox | clox-two |
 |-------|-----------|----------|
 | Compiler | Single-pass | AST → resolve → emit |
-| Scanner / VM | File-scope globals | Explicit **`Scanner*`** / **`VM*`** (see [FAQ](FAQ.md)) |
+| Scanner / Heap / VM | File-scope globals | Explicit **`Scanner*`** / **`Heap*`** / **`VM*`** (see [FAQ](FAQ.md)) |
 | C standard | C99-ish | **C23** (`nullptr`, `typeof` where helpful) |
 | Build | Make | **Meson** |
 | Environment | ad hoc | **Nix flake** |

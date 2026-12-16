@@ -23,7 +23,7 @@ source text
 └────┬─────┘
      ▼
 ┌─────────┐
-│   vm    │  stack machine + heap GC roots
+│   vm    │  stack machine; Heap owns objects / GC storage
 └─────────┘
 ```
 
@@ -42,7 +42,7 @@ source text
 | `ast` | Expression / statement node types |
 | `parser` | Recursive-descent + Pratt parser → AST |
 | `resolve` | Scope analysis; fills `ResolveInfo` on variable nodes |
-| `compiler` | AST → bytecode (`compile(Heap*, source)`) |
+| `compiler` | AST → bytecode (`compile(Heap*, source)`); stack `Compiler` session |
 | `vm` | Execute chunks; manage stack, frames, and VM GC roots |
 | `debug` | Disassembler |
 

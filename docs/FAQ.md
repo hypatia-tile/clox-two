@@ -1,32 +1,38 @@
 # FAQ
 
-## Why pass `Scanner*` and `VM*` instead of globals?
+## Why pass `Scanner*`, `Heap*`, and `VM*` instead of globals?
 
 Crafting Interpreters uses file-scope `scanner` and `vm` globals so early
-chapters stay short. That hides dependencies: any `.c` file can touch the VM,
-tests share one ambient instance, and the roles of “lexer session” vs
-“runtime” are unclear.
+chapters stay short. That hides dependencies: any `.c` file can touch the
+runtime, tests share one ambient instance, and roles blur together.
 
 clox-two passes pointers instead:
 
-- **Roles are explicit** in each signature (`scan_token(Scanner*)`,
-  `push(VM*, Value)`).
-- **Tests** can create a fresh `VM` / `Scanner` per case without reset rituals
-  tied to hidden state.
-- **Ownership is obvious:** `main` owns the `VM`; the parser owns a stack
-  `Scanner` for one `parse()` call.
+- **Roles are explicit.** The lexer takes `Scanner*`. Allocation, intern,
+  chunk writes, and tables take `Heap*`. The stack machine takes `VM*`.
+- **Call sites stay narrow.** Emit and a later `check` pass can allocate
+  through `Heap*` without seeing the stack or frames.
+- **Tests** can create a fresh `VM` (with its embedded `Heap`) and a stack
+  `Scanner` per case.
+- **Ownership is obvious:** `main` owns the `VM`; the parser owns a
+  `Scanner` for one `parse()` call; `compile()` owns a stack `Compiler`
+  for one emit.
 
-We deliberately diverged from the book here. Matching the book’s global style
-is *not* a goal for this codebase.
+We deliberately diverged from the book here. Matching the book’s global
+style is *not* a goal for this codebase.
+
+## Why is there a separate `Compiler`?
+
+Emit needs a current function nest, local slots, and an error flag. That
+state lives only while `compile()` runs. A stack `Compiler` owns it.
+`VM` keeps execution state and does not store the emit session.
 
 ## Why does the heap hold compile and temporary roots?
 
-While `compile()` runs, the GC must see function objects that are not on the
-stack yet. The emit session lives in a stack `Compiler` (`current` nest and
-`had_error`). `Compiler` publishes the `EmitFun*` list in
+While `compile()` runs, the GC must see function objects that are not on
+the stack yet. `Compiler` publishes the in-flight `EmitFun*` list in
 `heap->compiler_roots` for `mark_compiler_roots()`. That field is
-`nullptr` outside compilation — it is not the emit session and not a
-second global VM.
+`nullptr` outside compilation. It is a GC root slot, not the emit session.
 
 `add_constant` and string intern also pin in-flight values with
 `heap_push_temp` so those roots stay off the VM stack.
@@ -37,10 +43,10 @@ type-check layer, not the type system itself.
 
 ## Why does `Heap` take a root-marker callback?
 
-GC can run from `reallocate(Heap*, …)`, including during compile. After
-the split, allocation sees `Heap*` only, while execution roots (stack,
-frames, globals, open upvalues, `init_string`) still live on `VM`.
-Heap-owned roots (`temp_roots`, `compiler_roots`) are not enough.
+GC can run from `reallocate(Heap*, …)`, including during compile.
+Allocation sees `Heap*` only, while execution roots (stack, frames,
+globals, open upvalues, `init_string`) still live on `VM`. Heap-owned
+roots (`temp_roots`, `compiler_roots`) are not enough.
 
 Two designs were implemented and both passed `meson test`:
 
@@ -60,10 +66,8 @@ See [VM_SPLIT.md](VM_SPLIT.md#gc-root-marker) for the same decision.
 ## Why doesn’t the AST use the GC allocator?
 
 The AST lives only for one compile and is freed with `ast_free_program()`.
-Routing those nodes through `reallocate(Heap*, …)` would force the parser
-to take a `Heap*` and would let a mid-parse GC scan incomplete runtime
-state for no benefit. AST code uses ordinary `malloc` / `realloc` / `free`
-via the `AST_*` helpers in `ast.c`.
+The parser does not need `Heap*` or `VM*`. AST code uses ordinary
+`malloc` / `realloc` / `free` via the `AST_*` helpers in `ast.c`.
 
 ## Why tagged `Value` structs instead of NaN boxing?
 
