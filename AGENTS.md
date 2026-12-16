@@ -4,7 +4,7 @@ Conventions for humans and coding agents working in this repository.
 
 ## Tooling
 
-- **Environment:** Nix flake (`nix develop`) with `clangStdenv` so `-std=c23` works.
+- **Environment:** Nix flake (`nix develop`) pinned to LLVM 18 (`llvmPackages_18.stdenv`) so `-std=c23` works; see [FAQ](docs/FAQ.md#why-does-the-flake-pin-llvm-18).
 - **Build:** Meson + Ninja. Prefer `PYTHONNOUSERSITE=1` inside the flake so a pip Meson cannot shadow Nix’s.
 - **Language:** C23. Keep the first versions plain and readable; avoid clever macros beyond the small `ALLOCATE` / `GROW_ARRAY` family.
 

@@ -104,3 +104,11 @@ When to reconsider a real microbench library: measuring opcode dispatch,
 hash probes, or allocator paths in isolation, with confidence intervals and
 regression detection. Until then, improve the custom runner (steady clock,
 CSV, documented medians) instead of adding a framework.
+
+## Why does the flake pin LLVM 18?
+
+Meson accepts `c_std=c23` only for Clang 18 or newer; with older Clang,
+`meson setup` fails. The default `clangStdenv` in our nixpkgs pin is older
+than that on macOS, so the flake names `llvmPackages_18` for the compiler
+and for `clang-tools`, keeping clang-format and clang-tidy on the same
+version.
