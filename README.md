@@ -22,6 +22,10 @@ nix develop -c meson compile -C build
 nix develop -c meson test -C build
 ```
 
+With [direnv](https://direnv.net/) and [nix-direnv](https://github.com/nix-community/nix-direnv),
+run `direnv allow` once; the checked-in `.envrc` (`use flake`) then loads the dev shell
+on `cd`, so the `nix develop -c` prefix can be dropped.
+
 Without Nix (Clang must accept `-std=c23`):
 
 ```bash

@@ -18,6 +18,7 @@
 # Nix
 result
 result-*
+/.direnv/
 
 # Coverage / sanitizers
 *.gcda
