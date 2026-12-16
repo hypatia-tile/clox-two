@@ -1,0 +1,5 @@
+# Formatting-only commits; `git blame` skips them when
+# blame.ignoreRevsFile is set (GitHub reads this file automatically).
+
+# chore: add .clang-format and format all C sources
+3462a1e3a63961142a3a98fa5b3abfb16214f26b
