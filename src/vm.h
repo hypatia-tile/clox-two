@@ -35,8 +35,9 @@ typedef struct VM {
   int gray_capacity;
   Obj** gray_stack;
 
-  // EmitFun* head while compile() runs; nullptr otherwise. Used by GC.
-  void* compiler;
+  // EmitFun* GC root head while compile() runs; nullptr otherwise.
+  // Owned by the Compiler session, not by the VM run loop.
+  void* compiler_roots;
 } VM;
 
 typedef enum {

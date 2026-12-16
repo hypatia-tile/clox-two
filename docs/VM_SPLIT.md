@@ -48,15 +48,17 @@ The struct currently holds four roles:
 | Execution | `frames`, `stack`, `stack_top`, `open_upvalues` |
 | Names | `globals`, `strings`, `init_string` |
 | Heap / GC | `objects`, `bytes_allocated`, `next_gc`, gray stack |
-| Compile session | `void* compiler` (`EmitFun*` head while `compile()` runs) |
+| Compile session | `Compiler` on the `compile()` stack; `vm->compiler_roots` is only the GC `EmitFun*` head |
 
 Passing `VM*` into `compiler.c`, `chunk.c`, `object.c`, and `table.c` is
 mostly about allocation and string intern, not about the stack machine.
-The compile-session pointer exists so the GC can mark in-flight
-`ObjFunction`s that are not on the stack yet (`mark_compiler_roots`).
+`vm->compiler_roots` exists so the GC can mark in-flight `ObjFunction`s
+that are not on the stack yet (`mark_compiler_roots`). The emit session
+itself lives in `Compiler`.
 
-`EmitFun` already holds emit-only state (locals, scope depth, current
-function). `emit_had_error` is still a file-scope flag in `compiler.c`.
+`Compiler` holds the emit session (`VM*` for allocation today, `EmitFun*`
+current, `had_error`). Emit helpers take `Compiler*`. `vm->compiler_roots`
+is a GC registration slot, not the session itself.
 
 `add_constant` currently `push`es / `pop`s the VM stack so a constant stays
 reachable during GC. That is a compile-time root living on the execution
@@ -135,10 +137,9 @@ narrowest pointer that matches the job.
 Each step must leave `meson test` and CI green, and must be justifiable
 without a type system.
 
-1. Introduce `Compiler` and move `vm->compiler` / `emit_had_error` onto it.
-   Emit helpers take `Compiler*`. GC marks compiler roots through the
-   registered `EmitFun*` head, not through `VM`. Allocation may still take
-   `VM*` in this step.
+1. **Done.** Introduce `Compiler` and move emit errors onto it. Emit
+   helpers take `Compiler*`. GC marks compiler roots through the registered
+   `EmitFun*` head in `vm->compiler_roots`. Allocation still takes `VM*`.
 2. Extract `Heap` from `VM`. Point `reallocate` and `new_*` at `Heap*`.
    Keep intern (`strings`) on `Heap`. Move compile-time temporary roots
    (today: `add_constant`’s stack push) off the VM stack.
@@ -176,5 +177,5 @@ Heap / VM / Compiler split.
 
 ## Status
 
-Memo only. The Heap / VM / Compiler refactor is tracked separately.
-Typed clox is a later layer on top of that refactor.
+`Compiler` session landed. Next: extract `Heap` and move allocation / intern
+off `VM*`. Typed clox remains a later layer.

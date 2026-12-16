@@ -59,7 +59,7 @@ void init_vm(VM* vm) {
   vm->gray_count = 0;
   vm->gray_capacity = 0;
   vm->gray_stack = nullptr;
-  vm->compiler = nullptr;
+  vm->compiler_roots = nullptr;
   init_table(&vm->globals);
   init_table(&vm->strings);
   vm->init_string = nullptr;
