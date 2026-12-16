@@ -1,8 +1,7 @@
-#include "value.h"
-
 #include <stdio.h>
 
 #include "memory.h"
+#include "value.h"
 #include "vm.h"
 
 static int failures = 0;

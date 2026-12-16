@@ -1,11 +1,11 @@
-#include "vm.h"
-
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "vm.h"
 
 // In-process timing of interpret() — excludes process spawn.
 // Usage: bench_runner [--repeat N] path.lox

@@ -36,9 +36,8 @@ void heap_push_temp(Heap* heap, Value value) {
   if (heap->temp_root_capacity < heap->temp_root_count + 1) {
     int old_capacity = heap->temp_root_capacity;
     heap->temp_root_capacity = GROW_CAPACITY(old_capacity);
-    heap->temp_roots =
-        (Value*)realloc(heap->temp_roots,
-                        sizeof(Value) * (size_t)heap->temp_root_capacity);
+    heap->temp_roots = (Value*)realloc(
+        heap->temp_roots, sizeof(Value) * (size_t)heap->temp_root_capacity);
     if (heap->temp_roots == nullptr) {
       fprintf(stderr, "clox: out of memory\n");
       exit(1);

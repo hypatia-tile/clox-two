@@ -1,7 +1,7 @@
-#include "scanner.h"
-
 #include <stdio.h>
 #include <string.h>
+
+#include "scanner.h"
 
 static int failures = 0;
 
@@ -15,8 +15,7 @@ static void expect_type(Token token, TokenType type, const char* label) {
 
 static void expect_lexeme(Token token, const char* lexeme, const char* label) {
   size_t len = strlen(lexeme);
-  if ((size_t)token.length != len ||
-      memcmp(token.start, lexeme, len) != 0) {
+  if ((size_t)token.length != len || memcmp(token.start, lexeme, len) != 0) {
     fprintf(stderr, "FAIL %s: expected lexeme '%s', got '%.*s'\n", label,
             lexeme, token.length, token.start);
     failures++;

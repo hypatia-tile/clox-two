@@ -101,7 +101,8 @@ static inline bool is_obj_type(Value value, ObjType type) {
   return IS_OBJ(value) && AS_OBJ(value)->type == type;
 }
 
-ObjBoundMethod* new_bound_method(Heap* heap, Value receiver, ObjClosure* method);
+ObjBoundMethod* new_bound_method(Heap* heap, Value receiver,
+                                 ObjClosure* method);
 ObjClass* new_class(Heap* heap, ObjString* name);
 ObjClosure* new_closure(Heap* heap, ObjFunction* function);
 ObjFunction* new_function(Heap* heap);

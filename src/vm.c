@@ -244,8 +244,7 @@ static ObjUpvalue* capture_upvalue(VM* vm, Value* local) {
 }
 
 static void close_upvalues(VM* vm, Value* last) {
-  while (vm->open_upvalues != nullptr &&
-         vm->open_upvalues->location >= last) {
+  while (vm->open_upvalues != nullptr && vm->open_upvalues->location >= last) {
     ObjUpvalue* upvalue = vm->open_upvalues;
     upvalue->closed = *upvalue->location;
     upvalue->location = &upvalue->closed;
@@ -269,15 +268,15 @@ static InterpretResult run(VM* vm) {
 #define READ_CONSTANT() \
   (frame->closure->function->chunk.constants.values[READ_BYTE()])
 #define READ_STRING() AS_STRING(READ_CONSTANT())
-#define BINARY_OP(value_type, op)                         \
-  do {                                                    \
+#define BINARY_OP(value_type, op)                             \
+  do {                                                        \
     if (!IS_NUMBER(peek(vm, 0)) || !IS_NUMBER(peek(vm, 1))) { \
-      runtime_error(vm, "Operands must be numbers.");     \
-      return INTERPRET_RUNTIME_ERROR;                     \
-    }                                                     \
-    double b = AS_NUMBER(pop(vm));                        \
-    double a = AS_NUMBER(pop(vm));                        \
-    push(vm, value_type(a op b));                         \
+      runtime_error(vm, "Operands must be numbers.");         \
+      return INTERPRET_RUNTIME_ERROR;                         \
+    }                                                         \
+    double b = AS_NUMBER(pop(vm));                            \
+    double a = AS_NUMBER(pop(vm));                            \
+    push(vm, value_type(a op b));                             \
   } while (false)
 
   for (;;) {
@@ -495,8 +494,7 @@ static InterpretResult run(VM* vm) {
           uint8_t is_local = READ_BYTE();
           uint8_t index = READ_BYTE();
           if (is_local) {
-            closure->upvalues[i] =
-                capture_upvalue(vm, frame->slots + index);
+            closure->upvalues[i] = capture_upvalue(vm, frame->slots + index);
           } else {
             closure->upvalues[i] = frame->closure->upvalues[index];
           }
@@ -530,7 +528,8 @@ static InterpretResult run(VM* vm) {
           return INTERPRET_RUNTIME_ERROR;
         }
         ObjClass* subclass = AS_CLASS(peek(vm, 0));
-        table_add_all(&vm->heap, &AS_CLASS(superclass)->methods, &subclass->methods);
+        table_add_all(&vm->heap, &AS_CLASS(superclass)->methods,
+                      &subclass->methods);
         pop(vm); // subclass
         break;
       }

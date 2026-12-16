@@ -1,7 +1,7 @@
-#include "vm.h"
-
 #include <stdio.h>
 #include <string.h>
+
+#include "vm.h"
 
 static int failures = 0;
 
@@ -33,10 +33,11 @@ int main(void) {
   expect_ok(&vm, "var x = 10; print x;", "global");
   expect_ok(&vm, "{ var x = 1; print x; }", "local");
   expect_ok(&vm, "fun f() { return 42; } print f();", "call");
-  expect_ok(&vm,
-            "fun outer() { var x = 1; fun inner() { return x; } return inner; } "
-            "print outer()();",
-            "closure");
+  expect_ok(
+      &vm,
+      "fun outer() { var x = 1; fun inner() { return x; } return inner; } "
+      "print outer()();",
+      "closure");
   expect_compile_error(&vm, "return 1;", "top-level return");
 
   free_vm(&vm);

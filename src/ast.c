@@ -85,17 +85,20 @@ void ast_free_stmt(Stmt* stmt) {
       for (int i = 0; i < stmt->as.class_.method_count; i++) {
         ast_free_stmt(stmt->as.class_.methods[i]);
       }
-      AST_FREE_ARRAY(Stmt*, stmt->as.class_.methods, stmt->as.class_.method_count);
+      AST_FREE_ARRAY(Stmt*, stmt->as.class_.methods,
+                     stmt->as.class_.method_count);
       break;
     case STMT_EXPRESSION:
       ast_free_expr(stmt->as.expression.expression);
       break;
     case STMT_FUNCTION:
-      AST_FREE_ARRAY(Token, stmt->as.function.params, stmt->as.function.param_count);
+      AST_FREE_ARRAY(Token, stmt->as.function.params,
+                     stmt->as.function.param_count);
       for (int i = 0; i < stmt->as.function.body_count; i++) {
         ast_free_stmt(stmt->as.function.body[i]);
       }
-      AST_FREE_ARRAY(Stmt*, stmt->as.function.body, stmt->as.function.body_count);
+      AST_FREE_ARRAY(Stmt*, stmt->as.function.body,
+                     stmt->as.function.body_count);
       break;
     case STMT_IF:
       ast_free_expr(stmt->as.if_.condition);
