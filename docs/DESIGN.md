@@ -26,6 +26,9 @@ unit testing easier:
 | **1. Parse** | source text | AST (`Expr` / `Stmt`) |
 | **2. Resolve + emit** | AST | `Chunk` of bytecode (+ nested function chunks) |
 
+A later `check` pass, if added, sits after resolve and before emit. It is
+not implemented yet. See [VM_SPLIT.md](VM_SPLIT.md).
+
 Resolution walks the AST once, annotating each variable use with a
 *slot depth* (local) or *upvalue index* (closed-over). Emission then walks
 the same tree and writes opcodes. Forward references inside a function body

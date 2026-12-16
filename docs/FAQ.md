@@ -1,6 +1,6 @@
 # FAQ
 
-## Why pass `Scanner*` and `VM*` instead of globals?
+## Why pass `Scanner*`, `Heap*`, and `VM*` instead of globals?
 
 Crafting Interpreters uses file-scope `scanner` and `vm` globals so early
 chapters stay short. That hides dependencies: any `.c` file can touch the VM,
@@ -10,11 +10,11 @@ tests share one ambient instance, and the roles of “lexer session” vs
 clox-two passes pointers instead:
 
 - **Roles are explicit** in each signature (`scan_token(Scanner*)`,
-  `push(VM*, Value)`).
+  `reallocate(Heap*, …)`, `push(VM*, Value)`).
 - **Tests** can create a fresh `VM` / `Scanner` per case without reset rituals
   tied to hidden state.
-- **Ownership is obvious:** `main` owns the `VM`; the parser owns a stack
-  `Scanner` for one `parse()` call.
+- **Ownership is obvious:** `main` owns the `VM` (and its embedded `Heap`);
+  the parser owns a stack `Scanner` for one `parse()` call.
 
 We deliberately diverged from the book here. Matching the book’s global style
 is *not* a goal for this codebase.
