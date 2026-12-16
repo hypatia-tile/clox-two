@@ -107,29 +107,11 @@ CSV, documented medians) instead of adding a framework.
 
 ## Why does the flake pin LLVM 18 instead of using `clangStdenv`?
 
-Meson only offers `c_std=c23` for Clang 18 or newer; for older Clang it
-lists `c2x` instead. In the pinned `nixos-24.11` nixpkgs, `pkgs.clangStdenv`
-is still Clang 16.0.6 on macOS (aarch64-darwin), so `meson setup` failed
-inside `nix develop` with:
+Meson accepts `c_std=c23` only for Clang 18 or newer; older Clang gets
+`c2x`. The default `clangStdenv` in our nixpkgs pin is older than that on
+macOS, so the flake names `llvmPackages_18` for the compiler and for
+`clang-tools`, keeping clang-format and clang-tidy on the same version.
 
-```
-ERROR: None of values ['c23'] are supported by the C compiler.
-```
-
-The flake therefore takes `pkgs.llvmPackages_18` for the stdenv and for
-`clang-tools`, so clang-format and clang-tidy match the compiler. An
-explicit version also means the compiler cannot change under us when the
-default `clangStdenv` moves. See PR #25.
-
-Alternatives considered, not adopted:
-
-- **`c_std=c23,c2x` in `meson.build`.** Meson 1.3+ accepts a fallback
-  list, so Clang 16 would build with `-std=c2x`. That hides which C
-  standard is in use and lets the dev shell drift from the README's
-  "Clang 18+" requirement.
-- **Move the nixpkgs pin forward** to a release whose default Clang is
-  18+. That changes every other tool in the shell at once, which is more
-  than this fix needs.
-
-Revisit when the nixpkgs pin is bumped: moving to a newer `llvmPackages_*`
-is fine, as long as it stays an explicit version of 18 or later.
+Falling back to `c2x` in `meson.build` would also build, but then the
+C standard in use depends on whichever compiler happens to be found. A newer
+`llvmPackages_*` is fine; keep the version explicit.
