@@ -107,7 +107,8 @@ CSV, documented medians) instead of adding a framework.
 
 ## Why does the flake pin LLVM 18?
 
-Meson accepts `c_std=c23` only for Clang 18 or newer; older Clang gets
-`c2x`. The default `clangStdenv` in our nixpkgs pin is older than that on
-macOS, so the flake names `llvmPackages_18` for the compiler and for
-`clang-tools`, keeping clang-format and clang-tidy on the same version.
+Meson accepts `c_std=c23` only for Clang 18 or newer; with older Clang,
+`meson setup` fails. The default `clangStdenv` in our nixpkgs pin is older
+than that on macOS, so the flake names `llvmPackages_18` for the compiler
+and for `clang-tools`, keeping clang-format and clang-tidy on the same
+version.
