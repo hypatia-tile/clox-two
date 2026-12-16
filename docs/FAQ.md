@@ -37,31 +37,24 @@ the stack yet. `Compiler` publishes the in-flight `EmitFun*` list in
 `add_constant` and string intern also pin in-flight values with
 `heap_push_temp` so those roots stay off the VM stack.
 
-See [VM_SPLIT.md](VM_SPLIT.md) for the Heap / VM / Compiler split. The
-same note records that this is preparation for a later semantic /
-type-check layer, not the type system itself.
+See [ARCHITECTURE.md](ARCHITECTURE.md#ownership) for who owns what.
 
 ## Why does `Heap` take a root-marker callback?
 
 GC can run from `reallocate(Heap*, …)`, including during compile.
 Allocation sees `Heap*` only, while execution roots (stack, frames,
-globals, open upvalues, `init_string`) still live on `VM`. Heap-owned
+globals, open upvalues, `init_string`) live on `VM`. Heap-owned
 roots (`temp_roots`, `compiler_roots`) are not enough.
 
-Two designs were implemented and both passed `meson test`:
-
-- Store a `VM*` on `Heap` and mark VM roots inside `memory.c`.
-- Register a client callback: `HeapMarkRootsFn` plus a `void*` context.
-
-The callback is kept. `Heap` asks its client to mark roots and does not
-include `vm.h`. Today `init_vm` registers `mark_vm_roots`. A later
-heap-only client, such as a `check` pass, can register its own marker.
+Storing a `VM*` on `Heap` and walking VM fields in `memory.c` would work
+just as well, but it ties `Heap` to the interpreter. Instead `Heap` holds a
+`HeapMarkRootsFn` and a `void*` context, asks its client to mark roots, and
+never includes `vm.h`. `init_vm` registers `mark_vm_roots`; a heap-only
+client, such as a later `check` pass, can register its own.
 
 The `void*` context exists so `Heap` can call back without knowing the
 client type. The name `HeapMarkRootsFn` is local to this tree; it records
 that role.
-
-See [VM_SPLIT.md](VM_SPLIT.md#gc-root-marker) for the same decision.
 
 ## Why doesn’t the AST use the GC allocator?
 
