@@ -20,7 +20,8 @@ static Obj* allocate_object(Heap* heap, size_t size, ObjType type) {
   return object;
 }
 
-ObjBoundMethod* new_bound_method(Heap* heap, Value receiver, ObjClosure* method) {
+ObjBoundMethod* new_bound_method(Heap* heap, Value receiver,
+                                 ObjClosure* method) {
   ObjBoundMethod* bound = ALLOCATE_OBJ(heap, ObjBoundMethod, OBJ_BOUND_METHOD);
   bound->receiver = receiver;
   bound->method = method;

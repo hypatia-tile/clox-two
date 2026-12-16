@@ -1,7 +1,6 @@
-#include "table.h"
-
 #include "harness.h"
 #include "object.h"
+#include "table.h"
 #include "vm.h"
 
 int main(void) {

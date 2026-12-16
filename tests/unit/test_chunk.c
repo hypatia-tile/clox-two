@@ -1,7 +1,6 @@
-#include "chunk.h"
-
 #include <stdio.h>
 
+#include "chunk.h"
 #include "vm.h"
 
 static int failures = 0;

@@ -1,6 +1,6 @@
-#include "parser.h"
-
 #include <stdio.h>
+
+#include "parser.h"
 
 static int failures = 0;
 

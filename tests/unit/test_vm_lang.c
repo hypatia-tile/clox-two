@@ -1,6 +1,5 @@
-#include "vm.h"
-
 #include "harness.h"
+#include "vm.h"
 
 static void expect_ok(VM* vm, const char* source, const char* label) {
   expect_true(interpret(vm, source) == INTERPRET_OK, label);
@@ -12,8 +11,9 @@ int main(void) {
 
   expect_ok(&vm, "print \"a\" + \"b\";", "concat");
   expect_ok(&vm, "print true and false or true;", "logical");
-  expect_ok(&vm, "fun f(n) { if (n == 0) return 1; return n * f(n - 1); } "
-                  "print f(5);",
+  expect_ok(&vm,
+            "fun f(n) { if (n == 0) return 1; return n * f(n - 1); } "
+            "print f(5);",
             "recursion");
   expect_ok(&vm,
             "fun make() { var x = 0; fun inc() { x = x + 1; return x; } "

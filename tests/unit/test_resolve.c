@@ -1,8 +1,7 @@
-#include "resolve.h"
-
 #include <stdio.h>
 
 #include "parser.h"
+#include "resolve.h"
 
 static int failures = 0;
 

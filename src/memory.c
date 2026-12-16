@@ -53,8 +53,8 @@ void mark_object(Heap* heap, Obj* object) {
 
   if (heap->gray_capacity < heap->gray_count + 1) {
     heap->gray_capacity = GROW_CAPACITY(heap->gray_capacity);
-    heap->gray_stack = (Obj**)realloc(heap->gray_stack,
-                                      sizeof(Obj*) * (size_t)heap->gray_capacity);
+    heap->gray_stack = (Obj**)realloc(
+        heap->gray_stack, sizeof(Obj*) * (size_t)heap->gray_capacity);
     if (heap->gray_stack == nullptr) {
       exit(1);
     }

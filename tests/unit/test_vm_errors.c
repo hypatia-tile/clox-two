@@ -1,6 +1,5 @@
-#include "vm.h"
-
 #include "harness.h"
+#include "vm.h"
 
 static void expect_status(VM* vm, const char* source, InterpretResult want,
                           const char* label) {

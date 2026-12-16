@@ -88,7 +88,8 @@ static uint8_t make_constant(Compiler* c, Value value) {
 }
 
 static uint8_t identifier_constant(Compiler* c, Token* name) {
-  return make_constant(c, OBJ_VAL(copy_string(c->heap, name->start, name->length)));
+  return make_constant(
+      c, OBJ_VAL(copy_string(c->heap, name->start, name->length)));
 }
 
 static void emit_begin_scope(Compiler* c) {
@@ -124,7 +125,8 @@ static void emit_expr(Compiler* c, Expr* expr);
 static void emit_stmt(Compiler* c, Stmt* stmt);
 static void emit_function(Compiler* c, Stmt* stmt);
 
-static void emit_named_get(Compiler* c, ResolveInfo* info, Token* name, int line) {
+static void emit_named_get(Compiler* c, ResolveInfo* info, Token* name,
+                           int line) {
   switch (info->kind) {
     case RESOLVE_LOCAL:
       emit_bytes(c, OP_GET_LOCAL, (uint8_t)info->index, line);
@@ -141,7 +143,8 @@ static void emit_named_get(Compiler* c, ResolveInfo* info, Token* name, int line
   }
 }
 
-static void emit_named_set(Compiler* c, ResolveInfo* info, Token* name, int line) {
+static void emit_named_set(Compiler* c, ResolveInfo* info, Token* name,
+                           int line) {
   switch (info->kind) {
     case RESOLVE_LOCAL:
       emit_bytes(c, OP_SET_LOCAL, (uint8_t)info->index, line);
@@ -179,11 +182,9 @@ static void emit_expr(Compiler* c, Expr* expr) {
                      expr->line);
           break;
         case LIT_STRING: {
-          ObjString* s =
-              copy_string(c->heap, expr->as.literal.as.string.start,
-                          expr->as.literal.as.string.length);
-          emit_bytes(c, OP_CONSTANT, make_constant(c, OBJ_VAL(s)),
-                     expr->line);
+          ObjString* s = copy_string(c->heap, expr->as.literal.as.string.start,
+                                     expr->as.literal.as.string.length);
+          emit_bytes(c, OP_CONSTANT, make_constant(c, OBJ_VAL(s)), expr->line);
           break;
         }
       }
@@ -309,15 +310,15 @@ static void emit_expr(Compiler* c, Expr* expr) {
 
     case EXPR_GET:
       emit_expr(c, expr->as.get.object);
-      emit_bytes(c, OP_GET_PROPERTY,
-                 identifier_constant(c, &expr->as.get.name), expr->line);
+      emit_bytes(c, OP_GET_PROPERTY, identifier_constant(c, &expr->as.get.name),
+                 expr->line);
       break;
 
     case EXPR_SET:
       emit_expr(c, expr->as.set.object);
       emit_expr(c, expr->as.set.value);
-      emit_bytes(c, OP_SET_PROPERTY,
-                 identifier_constant(c, &expr->as.set.name), expr->line);
+      emit_bytes(c, OP_SET_PROPERTY, identifier_constant(c, &expr->as.set.name),
+                 expr->line);
       break;
 
     case EXPR_THIS:
@@ -423,16 +424,14 @@ static void emit_stmt(Compiler* c, Stmt* stmt) {
       emit_function(c, stmt);
       if (fun->scope_depth == 0) {
         emit_bytes(c, OP_DEFINE_GLOBAL,
-                   identifier_constant(c, &stmt->as.function.name),
-                   stmt->line);
+                   identifier_constant(c, &stmt->as.function.name), stmt->line);
       } else {
         emit_add_local(c, false);
       }
       break;
 
     case STMT_CLASS: {
-      uint8_t name_constant =
-          identifier_constant(c, &stmt->as.class_.name);
+      uint8_t name_constant = identifier_constant(c, &stmt->as.class_.name);
       emit_bytes(c, OP_CLASS, name_constant, stmt->line);
 
       // Remember how the class binding was stored *before* any super scope.

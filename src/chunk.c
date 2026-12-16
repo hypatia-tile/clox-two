@@ -1,7 +1,6 @@
 #include "chunk.h"
 
 #include "heap.h"
-
 #include "memory.h"
 
 void init_chunk(Chunk* chunk) {

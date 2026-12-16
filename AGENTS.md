@@ -55,6 +55,12 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 - Pass **`Scanner*`** / **`Heap*`** / **`VM*`** explicitly; do not reintroduce program-lifetime globals for them (see FAQ).
 - AST memory is **not** GC-managed; the runtime heap goes through `reallocate(Heap*, …)`.
 - `werror` is on; fix warnings instead of disabling them casually.
+- **Formatting:** [`.clang-format`](.clang-format) is the rule, with no exceptions
+  (no hand alignment, no `// clang-format off`). CI fails on any difference
+  (`ninja -C build clang-format-check`); format with `ninja -C build clang-format`.
+  Claude Code and Cursor hooks run `scripts/format-changed.sh` after every agent edit.
+  To skip the bulk-format commit in `git blame`:
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - Tests: unit harnesses under `tests/unit/`, Lox smoke scripts under `tests/smoke/`.
   See [docs/TESTING.md](docs/TESTING.md). Benchmarks live under `bench/` and run via
   `meson test --benchmark` (they are **not** gated by plain `meson test`).

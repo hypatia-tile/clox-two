@@ -1,0 +1,7 @@
+# The formatting rules for all C sources. CI rejects code that differs.
+# Format with: meson compile -C build clang-format
+BasedOnStyle: Google
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: Empty
+SpacesBeforeTrailingComments: 1

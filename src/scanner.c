@@ -230,16 +230,16 @@ Token scan_token(Scanner* scanner) {
       return make_token(scanner, TOKEN_STAR);
     case '!':
       return make_token(scanner,
-                       match(scanner, '=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
+                        match(scanner, '=') ? TOKEN_BANG_EQUAL : TOKEN_BANG);
     case '=':
       return make_token(scanner,
-                       match(scanner, '=') ? TOKEN_EQUAL_EQUAL : TOKEN_EQUAL);
+                        match(scanner, '=') ? TOKEN_EQUAL_EQUAL : TOKEN_EQUAL);
     case '<':
       return make_token(scanner,
-                       match(scanner, '=') ? TOKEN_LESS_EQUAL : TOKEN_LESS);
+                        match(scanner, '=') ? TOKEN_LESS_EQUAL : TOKEN_LESS);
     case '>':
-      return make_token(scanner, match(scanner, '=') ? TOKEN_GREATER_EQUAL
-                                                     : TOKEN_GREATER);
+      return make_token(
+          scanner, match(scanner, '=') ? TOKEN_GREATER_EQUAL : TOKEN_GREATER);
     case '"':
       return string(scanner);
   }
