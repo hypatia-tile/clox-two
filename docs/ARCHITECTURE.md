@@ -47,7 +47,8 @@ source text
 
 Pointer style: pass `Scanner*` / `VM*` explicitly rather than file-scope
 globals (see `docs/FAQ.md`). Headers forward-declare `VM` where needed to
-avoid include cycles.
+avoid include cycles. The intended split of `Heap` / `VM` / `Compiler` is
+in [VM_SPLIT.md](VM_SPLIT.md).
 
 ## Call pipeline
 

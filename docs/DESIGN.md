@@ -73,6 +73,8 @@ Keep ownership boring so readers can audit leaks by eye:
   `ObjString`.
 - During emit, `vm->compiler` holds the in-flight `EmitFun` list head so the
   GC can mark half-built functions; it is `nullptr` outside `compile()`.
+  A planned split of heap, VM, and compiler session is recorded in
+  [VM_SPLIT.md](VM_SPLIT.md).
 
 ## Error handling
 

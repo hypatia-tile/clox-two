@@ -26,6 +26,9 @@ stack yet. The emitter keeps a linked list of in-flight `EmitFun` frames and
 stores the head in `vm->compiler` for `mark_compiler_roots()`. That field is
 `nullptr` outside compilation — it is not a second global VM.
 
+See [VM_SPLIT.md](VM_SPLIT.md) for the plan to move that session off `VM`
+and to separate the heap from the interpreter.
+
 ## Why doesn’t the AST use the GC allocator?
 
 The AST lives only for one compile and is freed with `ast_free_program()`.
