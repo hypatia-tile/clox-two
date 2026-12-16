@@ -60,9 +60,17 @@ BENCH_REPEAT=5 ./bench/run_bench.sh ./build/clox ./bench process
 BENCH_REPEAT=5 ./bench/run_bench.sh ./build/bench_runner ./bench inproc
 ```
 
-Record medians before/after refactors. Commit raw CSV only when documenting a
-deliberate performance change under `docs/bench/` — do not treat noisy CI times
-as pass/fail gates yet. Example: [docs/bench/pointerize-compare.md](bench/pointerize-compare.md).
+For a performance-oriented change, put before/after medians in the pull
+request description, not in the repo. Do not treat noisy CI times as
+pass/fail gates.
+
+Reading the numbers:
+
+- Compare **medians** over several repeats; means are skewed by outliers.
+- `invocation` is noisy (several ms run to run); read a swing of a few
+  tens of percent as "not slower", not as a speedup.
+- Workloads under ~5 ms (`method_call`, `properties`) are dominated by
+  process startup in the process runner; use `bench_runner` for them.
 
 ## CI
 

@@ -18,6 +18,9 @@ clox-two passes pointers instead:
   `Scanner` for one `parse()` call; `compile()` owns a stack `Compiler`
   for one emit.
 
+Passing pointers costs nothing measurable: on the `bench/` workloads under
+`debugoptimized`, medians match the global style within noise.
+
 We deliberately diverged from the book here. Matching the book’s global
 style is *not* a goal for this codebase.
 
