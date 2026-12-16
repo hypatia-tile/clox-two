@@ -1,6 +1,6 @@
 ---
 name: record-decision
-description: Keep clox-two's docs describing the repository as it is now, and explain the design choices that teach something — in docs/DESIGN.md, docs/FAQ.md, docs/ARCHITECTURE.md or AGENTS.md — as part of the same change. Use whenever a change makes a doc statement untrue, introduces a choice a reader would question, diverges from the book, or reveals a trap; also when the owner asks to write down a decision or clean up the docs (they may ask in Japanese, e.g. "決断をdocに", "docを整理して").
+description: Keep clox-two's docs describing the repository as it is now, and explain the design choices that teach something — in docs/DESIGN.md, docs/FAQ.md, docs/ARCHITECTURE.md or AGENTS.md — as part of the same change. Use when the owner asks for it. Otherwise suggest it to the owner, without running it, when a change makes a doc statement untrue, introduces a choice a reader would question, diverges from the book, or reveals a trap.
 ---
 
 # Docs describe the present
