@@ -13,7 +13,7 @@ Lox semantics.
    can follow without clever macros or heavy abstraction.
 3. **Nix flake + Meson** so the toolchain (Clang C23, Meson, Ninja) is
    reproducible. The flake pins LLVM 18; see
-   [FAQ](FAQ.md#why-does-the-flake-pin-llvm-18-instead-of-using-clangstdenv).
+   [FAQ](FAQ.md#why-does-the-flake-pin-llvm-18).
 
 ## Why two passes?
 
