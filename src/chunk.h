@@ -4,7 +4,7 @@
 #include "common.h"
 #include "value.h"
 
-typedef struct VM VM;
+typedef struct Heap Heap;
 
 typedef enum {
   OP_CONSTANT,
@@ -55,8 +55,8 @@ typedef struct {
 } Chunk;
 
 void init_chunk(Chunk* chunk);
-void free_chunk(VM* vm, Chunk* chunk);
-void write_chunk(VM* vm, Chunk* chunk, uint8_t byte, int line);
-int add_constant(VM* vm, Chunk* chunk, Value value);
+void free_chunk(Heap* heap, Chunk* chunk);
+void write_chunk(Heap* heap, Chunk* chunk, uint8_t byte, int line);
+int add_constant(Heap* heap, Chunk* chunk, Value value);
 
 #endif // CLOX_CHUNK_H

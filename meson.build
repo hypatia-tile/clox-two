@@ -34,6 +34,7 @@ clox_sources = files(
   'src/chunk.c',
   'src/compiler.c',
   'src/debug.c',
+  'src/heap.c',
   'src/memory.c',
   'src/object.c',
   'src/parser.c',

@@ -49,8 +49,8 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 
 ## Code style
 
-- Pass **`Scanner*`** / **`VM*`** explicitly; do not reintroduce program-lifetime globals for them (see FAQ).
-- AST memory is **not** GC-managed; the runtime heap goes through `reallocate(VM*, …)`.
+- Pass **`Scanner*`** / **`Heap*`** / **`VM*`** explicitly; do not reintroduce program-lifetime globals for them (see FAQ).
+- AST memory is **not** GC-managed; the runtime heap goes through `reallocate(Heap*, …)`.
 - `werror` is on; fix warnings instead of disabling them casually.
 - Tests: unit harnesses under `tests/unit/`, Lox smoke scripts under `tests/smoke/`.
   See [docs/TESTING.md](docs/TESTING.md). Benchmarks live under `bench/` and run via

@@ -3,10 +3,9 @@
 
 #include "chunk.h"
 #include "common.h"
+#include "heap.h"
 #include "table.h"
 #include "value.h"
-
-typedef struct VM VM;
 
 typedef enum {
   OBJ_BOUND_METHOD,
@@ -102,15 +101,15 @@ static inline bool is_obj_type(Value value, ObjType type) {
   return IS_OBJ(value) && AS_OBJ(value)->type == type;
 }
 
-ObjBoundMethod* new_bound_method(VM* vm, Value receiver, ObjClosure* method);
-ObjClass* new_class(VM* vm, ObjString* name);
-ObjClosure* new_closure(VM* vm, ObjFunction* function);
-ObjFunction* new_function(VM* vm);
-ObjInstance* new_instance(VM* vm, ObjClass* klass);
-ObjNative* new_native(VM* vm, NativeFn function);
-ObjString* take_string(VM* vm, char* chars, int length);
-ObjString* copy_string(VM* vm, const char* chars, int length);
-ObjUpvalue* new_upvalue(VM* vm, Value* slot);
+ObjBoundMethod* new_bound_method(Heap* heap, Value receiver, ObjClosure* method);
+ObjClass* new_class(Heap* heap, ObjString* name);
+ObjClosure* new_closure(Heap* heap, ObjFunction* function);
+ObjFunction* new_function(Heap* heap);
+ObjInstance* new_instance(Heap* heap, ObjClass* klass);
+ObjNative* new_native(Heap* heap, NativeFn function);
+ObjString* take_string(Heap* heap, char* chars, int length);
+ObjString* copy_string(Heap* heap, const char* chars, int length);
+ObjUpvalue* new_upvalue(Heap* heap, Value* slot);
 void print_object(Value value);
 
 #endif // CLOX_OBJECT_H

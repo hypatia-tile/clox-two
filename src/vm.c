@@ -44,34 +44,47 @@ static void runtime_error(VM* vm, const char* format, ...) {
 }
 
 static void define_native(VM* vm, const char* name, NativeFn function) {
-  push(vm, OBJ_VAL(copy_string(vm, name, (int)strlen(name))));
-  push(vm, OBJ_VAL(new_native(vm, function)));
-  table_set(vm, &vm->globals, AS_STRING(vm->stack[0]), vm->stack[1]);
+  push(vm, OBJ_VAL(copy_string(&vm->heap, name, (int)strlen(name))));
+  push(vm, OBJ_VAL(new_native(&vm->heap, function)));
+  table_set(&vm->heap, &vm->globals, AS_STRING(vm->stack[0]), vm->stack[1]);
   pop(vm);
   pop(vm);
+}
+
+static void mark_vm_roots(Heap* heap, void* ctx) {
+  VM* vm = ctx;
+
+  for (Value* slot = vm->stack; slot < vm->stack_top; slot++) {
+    mark_value(heap, *slot);
+  }
+
+  for (int i = 0; i < vm->frame_count; i++) {
+    mark_object(heap, (Obj*)vm->frames[i].closure);
+  }
+
+  for (ObjUpvalue* upvalue = vm->open_upvalues; upvalue != nullptr;
+       upvalue = upvalue->next) {
+    mark_object(heap, (Obj*)upvalue);
+  }
+
+  mark_table(heap, &vm->globals);
+  mark_object(heap, (Obj*)vm->init_string);
 }
 
 void init_vm(VM* vm) {
   reset_stack(vm);
-  vm->objects = nullptr;
-  vm->bytes_allocated = 0;
-  vm->next_gc = 1024 * 1024;
-  vm->gray_count = 0;
-  vm->gray_capacity = 0;
-  vm->gray_stack = nullptr;
-  vm->compiler_roots = nullptr;
+  init_heap(&vm->heap);
+  heap_set_root_marker(&vm->heap, mark_vm_roots, vm);
   init_table(&vm->globals);
-  init_table(&vm->strings);
   vm->init_string = nullptr;
-  vm->init_string = copy_string(vm, "init", 4);
+  vm->init_string = copy_string(&vm->heap, "init", 4);
   define_native(vm, "clock", clock_native);
 }
 
 void free_vm(VM* vm) {
-  free_table(vm, &vm->globals);
-  free_table(vm, &vm->strings);
+  free_table(&vm->heap, &vm->globals);
   vm->init_string = nullptr;
-  free_objects(vm);
+  free_heap(&vm->heap);
 }
 
 void push(VM* vm, Value value) {
@@ -97,12 +110,12 @@ static void concatenate(VM* vm) {
   ObjString* a = AS_STRING(peek(vm, 1));
 
   int length = a->length + b->length;
-  char* chars = ALLOCATE(vm, char, length + 1);
+  char* chars = ALLOCATE(&vm->heap, char, length + 1);
   memcpy(chars, a->chars, (size_t)a->length);
   memcpy(chars + a->length, b->chars, (size_t)b->length);
   chars[length] = '\0';
 
-  ObjString* result = take_string(vm, chars, length);
+  ObjString* result = take_string(&vm->heap, chars, length);
   pop(vm);
   pop(vm);
   push(vm, OBJ_VAL(result));
@@ -137,7 +150,7 @@ static bool call_value(VM* vm, Value callee, int arg_count) {
       }
       case OBJ_CLASS: {
         ObjClass* klass = AS_CLASS(callee);
-        vm->stack_top[-arg_count - 1] = OBJ_VAL(new_instance(vm, klass));
+        vm->stack_top[-arg_count - 1] = OBJ_VAL(new_instance(&vm->heap, klass));
         Value initializer;
         if (table_get(&klass->methods, vm->init_string, &initializer)) {
           return call(vm, AS_CLOSURE(initializer), arg_count);
@@ -201,7 +214,7 @@ static bool bind_method(VM* vm, ObjClass* klass, ObjString* name) {
   }
 
   ObjBoundMethod* bound =
-      new_bound_method(vm, peek(vm, 0), AS_CLOSURE(method));
+      new_bound_method(&vm->heap, peek(vm, 0), AS_CLOSURE(method));
   pop(vm);
   push(vm, OBJ_VAL(bound));
   return true;
@@ -219,7 +232,7 @@ static ObjUpvalue* capture_upvalue(VM* vm, Value* local) {
     return upvalue;
   }
 
-  ObjUpvalue* created = new_upvalue(vm, local);
+  ObjUpvalue* created = new_upvalue(&vm->heap, local);
   created->next = upvalue;
 
   if (prev_upvalue == nullptr) {
@@ -243,7 +256,7 @@ static void close_upvalues(VM* vm, Value* last) {
 static void define_method(VM* vm, ObjString* name) {
   Value method = peek(vm, 0);
   ObjClass* klass = AS_CLASS(peek(vm, 1));
-  table_set(vm, &klass->methods, name, method);
+  table_set(&vm->heap, &klass->methods, name, method);
   pop(vm);
 }
 
@@ -320,13 +333,13 @@ static InterpretResult run(VM* vm) {
       }
       case OP_DEFINE_GLOBAL: {
         ObjString* name = READ_STRING();
-        table_set(vm, &vm->globals, name, peek(vm, 0));
+        table_set(&vm->heap, &vm->globals, name, peek(vm, 0));
         pop(vm);
         break;
       }
       case OP_SET_GLOBAL: {
         ObjString* name = READ_STRING();
-        if (table_set(vm, &vm->globals, name, peek(vm, 0))) {
+        if (table_set(&vm->heap, &vm->globals, name, peek(vm, 0))) {
           table_delete(&vm->globals, name);
           runtime_error(vm, "Undefined variable '%s'.", name->chars);
           return INTERPRET_RUNTIME_ERROR;
@@ -369,7 +382,7 @@ static InterpretResult run(VM* vm) {
           return INTERPRET_RUNTIME_ERROR;
         }
         ObjInstance* instance = AS_INSTANCE(peek(vm, 1));
-        table_set(vm, &instance->fields, READ_STRING(), peek(vm, 0));
+        table_set(&vm->heap, &instance->fields, READ_STRING(), peek(vm, 0));
         Value value = pop(vm);
         pop(vm);
         push(vm, value);
@@ -476,7 +489,7 @@ static InterpretResult run(VM* vm) {
       }
       case OP_CLOSURE: {
         ObjFunction* function = AS_FUNCTION(READ_CONSTANT());
-        ObjClosure* closure = new_closure(vm, function);
+        ObjClosure* closure = new_closure(&vm->heap, function);
         push(vm, OBJ_VAL(closure));
         for (int i = 0; i < closure->upvalue_count; i++) {
           uint8_t is_local = READ_BYTE();
@@ -508,7 +521,7 @@ static InterpretResult run(VM* vm) {
         break;
       }
       case OP_CLASS:
-        push(vm, OBJ_VAL(new_class(vm, READ_STRING())));
+        push(vm, OBJ_VAL(new_class(&vm->heap, READ_STRING())));
         break;
       case OP_INHERIT: {
         Value superclass = peek(vm, 1);
@@ -517,7 +530,7 @@ static InterpretResult run(VM* vm) {
           return INTERPRET_RUNTIME_ERROR;
         }
         ObjClass* subclass = AS_CLASS(peek(vm, 0));
-        table_add_all(vm, &AS_CLASS(superclass)->methods, &subclass->methods);
+        table_add_all(&vm->heap, &AS_CLASS(superclass)->methods, &subclass->methods);
         pop(vm); // subclass
         break;
       }
@@ -535,13 +548,13 @@ static InterpretResult run(VM* vm) {
 }
 
 InterpretResult interpret(VM* vm, const char* source) {
-  ObjFunction* function = compile(vm, source);
+  ObjFunction* function = compile(&vm->heap, source);
   if (function == nullptr) {
     return INTERPRET_COMPILE_ERROR;
   }
 
   push(vm, OBJ_VAL(function));
-  ObjClosure* closure = new_closure(vm, function);
+  ObjClosure* closure = new_closure(&vm->heap, function);
   pop(vm);
   push(vm, OBJ_VAL(closure));
   call(vm, closure, 0);

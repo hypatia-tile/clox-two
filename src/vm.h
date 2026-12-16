@@ -2,6 +2,7 @@
 #define CLOX_VM_H
 
 #include "chunk.h"
+#include "heap.h"
 #include "object.h"
 #include "table.h"
 #include "value.h"
@@ -16,6 +17,8 @@ typedef struct {
 } CallFrame;
 
 typedef struct VM {
+  Heap heap;
+
   CallFrame frames[FRAMES_MAX];
   int frame_count;
 
@@ -23,21 +26,8 @@ typedef struct VM {
   Value* stack_top;
 
   Table globals;
-  Table strings;
   ObjString* init_string;
   ObjUpvalue* open_upvalues;
-
-  size_t bytes_allocated;
-  size_t next_gc;
-
-  Obj* objects;
-  int gray_count;
-  int gray_capacity;
-  Obj** gray_stack;
-
-  // EmitFun* GC root head while compile() runs; nullptr otherwise.
-  // Owned by the Compiler session, not by the VM run loop.
-  void* compiler_roots;
 } VM;
 
 typedef enum {
