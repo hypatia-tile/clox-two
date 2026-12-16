@@ -12,7 +12,9 @@ Lox semantics.
 2. **Plain C23** that a reader who already knows pointers and `malloc`
    can follow without clever macros or heavy abstraction.
 3. **Nix flake + Meson** so the toolchain (Clang C23, Meson, Ninja) is
-   reproducible.
+   reproducible. The flake pins LLVM 18 explicitly rather than taking
+   whatever Clang `clangStdenv` provides; see
+   [FAQ](FAQ.md#why-does-the-flake-pin-llvm-18-instead-of-using-clangstdenv).
 
 ## Why two passes?
 
