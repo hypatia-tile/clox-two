@@ -55,7 +55,7 @@ Useful background (not assumed knowledge here):
 | Topic | Book clox | clox-two |
 |-------|-----------|----------|
 | Compiler | Single-pass | AST → resolve → emit |
-| Scanner / VM | File-scope globals | Explicit **`Scanner*`** / **`VM*`** (see [FAQ](FAQ.md)) |
+| Scanner / Heap / VM | File-scope globals | Explicit **`Scanner*`** / **`Heap*`** / **`VM*`** (see [FAQ](FAQ.md)) |
 | C standard | C99-ish | **C23** (`nullptr`, `typeof` where helpful) |
 | Build | Make | **Meson** |
 | Environment | ad hoc | **Nix flake** |
