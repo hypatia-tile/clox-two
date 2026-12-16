@@ -35,6 +35,28 @@ See [VM_SPLIT.md](VM_SPLIT.md) for the Heap / VM / Compiler split. The
 same note records that this is preparation for a later semantic /
 type-check layer, not the type system itself.
 
+## Why does `Heap` take a root-marker callback?
+
+GC can run from `reallocate(Heap*, …)`, including during compile. After
+the split, allocation sees `Heap*` only, while execution roots (stack,
+frames, globals, open upvalues, `init_string`) still live on `VM`.
+Heap-owned roots (`temp_roots`, `compiler_roots`) are not enough.
+
+Two designs were implemented and both passed `meson test`:
+
+- Store a `VM*` on `Heap` and mark VM roots inside `memory.c`.
+- Register a client callback: `HeapMarkRootsFn` plus a `void*` context.
+
+The callback is kept. `Heap` asks its client to mark roots and does not
+include `vm.h`. Today `init_vm` registers `mark_vm_roots`. A later
+heap-only client, such as a `check` pass, can register its own marker.
+
+The `void*` context exists so `Heap` can call back without knowing the
+client type. The name `HeapMarkRootsFn` is local to this tree; it records
+that role.
+
+See [VM_SPLIT.md](VM_SPLIT.md#gc-root-marker) for the same decision.
+
 ## Why doesn’t the AST use the GC allocator?
 
 The AST lives only for one compile and is freed with `ast_free_program()`.

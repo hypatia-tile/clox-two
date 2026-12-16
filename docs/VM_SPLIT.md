@@ -62,6 +62,26 @@ instead of the VM stack.
 `globals` stay on `VM`. A later heap-only client that also defines names
 can revisit that.
 
+## GC root marker
+
+`reallocate(Heap*, …)` may collect while the allocator cannot see `VM`.
+Execution roots still belong to the client of the heap.
+
+Implemented alternatives:
+
+| Design | Result |
+|--------|--------|
+| `Heap` holds `VM*` and `memory.c` walks VM fields | Tests passed. Couples Heap to the interpreter type. |
+| `Heap` holds `HeapMarkRootsFn` and `void* ctx` | Tests passed. Heap stays independent of `VM`. |
+
+The callback is the current design. `init_vm` calls
+`heap_set_root_marker(&vm->heap, mark_vm_roots, vm)`. `collect_garbage`
+marks heap temps and compiler roots, then calls the registered marker.
+
+This is a local decision from the Heap extract, not a name taken from
+an external API. The function pointer is how C records “the client marks
+its own roots.”
+
 ## Concern that motivated the split
 
 `VM` was becoming a god object: one type knew execution, intern, GC, and

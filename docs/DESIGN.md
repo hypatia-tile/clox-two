@@ -66,7 +66,8 @@ Keep ownership boring so readers can audit leaks by eye:
   (`reallocate`, `new_*`, chunk writes, tables). There is no
   program-lifetime global `VM` or `Heap`.
 - The **Heap** owns all heap `Obj*` values and the intern table. The **VM**
-  owns the open-upvalue list and execution roots.
+  owns the open-upvalue list and execution roots. GC asks the client to
+  mark those roots through `HeapMarkRootsFn`; see [FAQ](FAQ.md).
 - The **compiler** owns the AST for the duration of one `compile()` call,
   then frees it after emission (or on error). AST nodes use a separate
   non-GC allocator (`ast_alloc.h`), not `reallocate(Heap*, …)`.

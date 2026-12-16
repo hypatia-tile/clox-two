@@ -32,7 +32,7 @@ source text
 | Module | Role |
 |--------|------|
 | `common.h` | Shared includes, `DEBUG_*` toggles, `UINT8_COUNT` |
-| `heap` | Heap object storage, intern table, temp / compile roots |
+| `heap` | Object storage, intern, temp / compile roots, client root marker |
 | `memory` | `reallocate(Heap*, …)`, GC entry points |
 | `ast_alloc` | Non-GC `malloc` helpers for AST / parse-time arrays |
 | `value` / `object` | Runtime values and heap objects (`new_*(Heap*, …)`) |
