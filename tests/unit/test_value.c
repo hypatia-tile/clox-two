@@ -26,10 +26,10 @@ int main(void) {
 
   ValueArray array;
   init_value_array(&array);
-  write_value_array(&vm, &array, NUMBER_VAL(42));
+  write_value_array(&vm.heap, &array, NUMBER_VAL(42));
   expect(array.count == 1, "array count");
   expect(AS_NUMBER(array.values[0]) == 42, "array value");
-  free_value_array(&vm, &array);
+  free_value_array(&vm.heap, &array);
 
   free_vm(&vm);
 

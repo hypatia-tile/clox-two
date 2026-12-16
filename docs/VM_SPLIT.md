@@ -1,8 +1,7 @@
 # VM split: Heap, VM, Compiler
 
-Design memo. No code change in this note. Records why `VM` is accumulating
-roles, the intended split, and how that split prepares a later semantic
-analysis layer.
+Design memo. Records why `VM` was accumulating roles, the intended split,
+and how that split prepares a later semantic analysis layer.
 
 Related: [DESIGN.md](DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [FAQ.md](FAQ.md).
@@ -35,44 +34,43 @@ parse → resolve → check → emit → VM
 
 `check` does not exist yet. The split below is what makes room for it.
 
-## Current `VM` shape
+## Current ownership
 
 `VM` is the owner of one runtime instance. That is intentional: `main` and
 tests construct a `VM`, pass `VM*` explicitly, and never use a
 program-lifetime global.
 
-The struct currently holds four roles:
+| Layer | Owns |
+|-------|------|
+| `Heap` (embedded on `VM`) | every `Obj*`, intern table, allocation, GC storage, compile / temp roots |
+| `Compiler` | emit nest (`EmitFun*`), emit errors; holds `Heap*` only |
+| `VM` | stack, frames, `globals`, `init_string`, open upvalues |
 
-| Role | Fields (today) |
-|------|----------------|
-| Execution | `frames`, `stack`, `stack_top`, `open_upvalues` |
-| Names | `globals`, `strings`, `init_string` |
-| Heap / GC | `objects`, `bytes_allocated`, `next_gc`, gray stack |
-| Compile session | `Compiler` on the `compile()` stack; `vm->compiler_roots` is only the GC `EmitFun*` head |
+Allocation APIs take `Heap*` (`reallocate`, `new_*`, chunk writes, tables).
+`compile(Heap*, source)` does not take `VM*`.
 
-Passing `VM*` into `compiler.c`, `chunk.c`, `object.c`, and `table.c` is
-mostly about allocation and string intern, not about the stack machine.
-`vm->compiler_roots` exists so the GC can mark in-flight `ObjFunction`s
-that are not on the stack yet (`mark_compiler_roots`). The emit session
-itself lives in `Compiler`.
+GC collection:
 
-`Compiler` holds the emit session (`VM*` for allocation today, `EmitFun*`
-current, `had_error`). Emit helpers take `Compiler*`. `vm->compiler_roots`
-is a GC registration slot, not the session itself.
+1. Mark heap temp roots and the in-flight `EmitFun*` chain.
+2. Call the registered client root marker (today: `VM` stack, frames,
+   globals, open upvalues, `init_string`).
+3. Trace and sweep the `Heap`.
 
-`add_constant` currently `push`es / `pop`s the VM stack so a constant stays
-reachable during GC. That is a compile-time root living on the execution
-stack; the Heap split should move such roots off `VM`.
+`add_constant` and string intern use `heap_push_temp` / `heap_pop_temp`
+instead of the VM stack.
 
-## Concern
+`globals` stay on `VM`. A later heap-only client that also defines names
+can revisit that.
 
-`VM` is becoming a god object: one type knows execution, intern, GC, and
-an in-progress compile. Call sites that only allocate or intern still
-depend on the full interpreter. A later type checker would inherit that
-coupling if emit and analysis keep taking `VM*`.
+## Concern that motivated the split
+
+`VM` was becoming a god object: one type knew execution, intern, GC, and
+an in-progress compile. Call sites that only allocated or interned still
+depended on the full interpreter. A later type checker would inherit that
+coupling if emit and analysis kept taking `VM*`.
 
 Keeping a single owner handle is fine. Mixing the four roles in one struct
-is the problem.
+was the problem.
 
 ## Intended layers
 
@@ -114,6 +112,10 @@ typedef struct {
 } Compiler;
 ```
 
+The implementation embeds `Heap` on `VM` so `init_vm` stays a single
+stack object. Call sites still pass `Heap*`. Extra heap fields
+(`temp_roots`, `compiler_roots`, root-marker callback) exist for GC.
+
 Rules:
 
 - **Compiler** sees `Heap*` only. It allocates functions, chunks, and
@@ -137,19 +139,14 @@ narrowest pointer that matches the job.
 Each step must leave `meson test` and CI green, and must be justifiable
 without a type system.
 
-1. **Done.** Introduce `Compiler` and move emit errors onto it. Emit
-   helpers take `Compiler*`. GC marks compiler roots through the registered
-   `EmitFun*` head in `vm->compiler_roots`. Allocation still takes `VM*`.
-2. Extract `Heap` from `VM`. Point `reallocate` and `new_*` at `Heap*`.
-   Keep intern (`strings`) on `Heap`. Move compile-time temporary roots
-   (today: `add_constant`’s stack push) off the VM stack.
-3. Leave `globals` on `VM` unless a later change needs a heap-only client
-   that also defines names.
+1. **Done.** Introduce `Compiler` and move emit errors onto it.
+2. **Done.** Extract `Heap` from `VM`. Point `reallocate` and `new_*` at
+   `Heap*`. Keep intern (`strings`) on `Heap`. Move compile-time temporary
+   roots off the VM stack.
+3. **Done for now.** Leave `globals` on `VM`.
 4. Update `FAQ.md` / `DESIGN.md` to match the new ownership.
 
 Do not collapse the two-pass pipeline as part of this split.
-
-PRs can follow the same cuts: Compiler first, Heap second, docs last.
 
 ## After the split: types (later)
 
@@ -177,5 +174,5 @@ Heap / VM / Compiler split.
 
 ## Status
 
-`Compiler` session landed. Next: extract `Heap` and move allocation / intern
-off `VM*`. Typed clox remains a later layer.
+`Compiler` and `Heap` are extracted. Allocation and intern take `Heap*`.
+Typed clox remains a later layer.

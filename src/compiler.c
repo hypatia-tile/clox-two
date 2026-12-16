@@ -24,14 +24,14 @@ typedef struct EmitFun {
 } EmitFun;
 
 struct Compiler {
-  VM* vm;
+  Heap* heap;
   EmitFun* current;
   bool had_error;
 };
 
 static void set_current(Compiler* c, EmitFun* fun) {
   c->current = fun;
-  c->vm->compiler_roots = fun;
+  c->heap->compiler_roots = fun;
 }
 
 static Chunk* current_chunk(Compiler* c) {
@@ -44,7 +44,7 @@ static void error_line(Compiler* c, int line, const char* message) {
 }
 
 static void emit_byte(Compiler* c, uint8_t byte, int line) {
-  write_chunk(c->vm, current_chunk(c), byte, line);
+  write_chunk(c->heap, current_chunk(c), byte, line);
 }
 
 static void emit_bytes(Compiler* c, uint8_t b1, uint8_t b2, int line) {
@@ -79,7 +79,7 @@ static void patch_jump(Compiler* c, int offset) {
 }
 
 static uint8_t make_constant(Compiler* c, Value value) {
-  int constant = add_constant(c->vm, current_chunk(c), value);
+  int constant = add_constant(c->heap, current_chunk(c), value);
   if (constant > UINT8_MAX) {
     error_line(c, 0, "Too many constants in one chunk.");
     return 0;
@@ -88,7 +88,7 @@ static uint8_t make_constant(Compiler* c, Value value) {
 }
 
 static uint8_t identifier_constant(Compiler* c, Token* name) {
-  return make_constant(c, OBJ_VAL(copy_string(c->vm, name->start, name->length)));
+  return make_constant(c, OBJ_VAL(copy_string(c->heap, name->start, name->length)));
 }
 
 static void emit_begin_scope(Compiler* c) {
@@ -180,7 +180,7 @@ static void emit_expr(Compiler* c, Expr* expr) {
           break;
         case LIT_STRING: {
           ObjString* s =
-              copy_string(c->vm, expr->as.literal.as.string.start,
+              copy_string(c->heap, expr->as.literal.as.string.start,
                           expr->as.literal.as.string.length);
           emit_bytes(c, OP_CONSTANT, make_constant(c, OBJ_VAL(s)),
                      expr->line);
@@ -489,11 +489,11 @@ static void emit_function(Compiler* c, Stmt* stmt) {
   EmitFun fun = {0};
   fun.enclosing = c->current;
   fun.stmt = stmt;
-  fun.function = new_function(c->vm);
+  fun.function = new_function(c->heap);
   set_current(c, &fun);
 
   fun.function->arity = stmt->as.function.param_count;
-  fun.function->name = copy_string(c->vm, stmt->as.function.name.start,
+  fun.function->name = copy_string(c->heap, stmt->as.function.name.start,
                                    stmt->as.function.name.length);
   fun.function->upvalue_count = stmt->as.function.upvalue_count;
 
@@ -540,9 +540,9 @@ static void emit_function(Compiler* c, Stmt* stmt) {
   }
 }
 
-ObjFunction* compile(VM* vm, const char* source) {
+ObjFunction* compile(Heap* heap, const char* source) {
   AstProgram program = {0};
-  Compiler compiler = {.vm = vm, .current = nullptr, .had_error = false};
+  Compiler compiler = {.heap = heap, .current = nullptr, .had_error = false};
 
   if (!parse(source, &program)) {
     return nullptr;
@@ -553,7 +553,7 @@ ObjFunction* compile(VM* vm, const char* source) {
   }
 
   EmitFun script = {0};
-  script.function = new_function(vm);
+  script.function = new_function(heap);
   set_current(&compiler, &script);
   emit_add_local(&compiler, false); // slot 0
 
@@ -576,9 +576,9 @@ ObjFunction* compile(VM* vm, const char* source) {
   return compiler.had_error ? nullptr : function;
 }
 
-void mark_compiler_roots(VM* vm) {
-  for (EmitFun* fun = (EmitFun*)vm->compiler_roots; fun != nullptr;
+void mark_compiler_roots(Heap* heap) {
+  for (EmitFun* fun = (EmitFun*)heap->compiler_roots; fun != nullptr;
        fun = fun->enclosing) {
-    mark_object(vm, (Obj*)fun->function);
+    mark_object(heap, (Obj*)fun->function);
   }
 }

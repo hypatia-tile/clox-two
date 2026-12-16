@@ -62,19 +62,21 @@ Useful background (not assumed knowledge here):
 
 Keep ownership boring so readers can audit leaks by eye:
 
-- Callers pass an explicit **`VM*`** into runtime / GC allocation (`reallocate`,
-  `new_*`, chunk writes, tables). There is no program-lifetime global `VM`.
-- The **VM** owns all heap `Obj*` values and the open-upvalue list.
+- Callers pass an explicit **`Heap*`** into runtime / GC allocation
+  (`reallocate`, `new_*`, chunk writes, tables). There is no
+  program-lifetime global `VM` or `Heap`.
+- The **Heap** owns all heap `Obj*` values and the intern table. The **VM**
+  owns the open-upvalue list and execution roots.
 - The **compiler** owns the AST for the duration of one `compile()` call,
   then frees it after emission (or on error). AST nodes use a separate
-  non-GC allocator (`ast_alloc.h`), not `reallocate(VM*, …)`.
+  non-GC allocator (`ast_alloc.h`), not `reallocate(Heap*, …)`.
 - **Chunks** are owned by `ObjFunction` objects once compilation finishes.
-- Strings are interned in the VM’s string table; equal contents share one
+- Strings are interned in the heap’s string table; equal contents share one
   `ObjString`.
 - During emit, a stack `Compiler` owns the in-flight `EmitFun` list and
-  emit errors. `vm->compiler_roots` holds that `EmitFun*` head only so the
-  GC can mark half-built functions; it is `nullptr` outside `compile()`.
-  The rest of the Heap / VM split is recorded in [VM_SPLIT.md](VM_SPLIT.md).
+  emit errors. `heap->compiler_roots` holds that `EmitFun*` head only so
+  the GC can mark half-built functions; it is `nullptr` outside `compile()`.
+  Compile-time temporaries use `heap_push_temp`. See [VM_SPLIT.md](VM_SPLIT.md).
   That split is a standalone ownership refactor; a later typed-clox `check`
   pass should sit after resolve and should not need `VM*`.
 

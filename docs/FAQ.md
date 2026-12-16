@@ -19,26 +19,29 @@ clox-two passes pointers instead:
 We deliberately diverged from the book here. Matching the book’s global style
 is *not* a goal for this codebase.
 
-## Why is there still a compile root pointer on `VM`?
+## Why does the heap hold compile and temporary roots?
 
 While `compile()` runs, the GC must see function objects that are not on the
 stack yet. The emit session lives in a stack `Compiler` (`current` nest and
-`had_error`). The GC still needs a root head, so `Compiler` publishes the
-`EmitFun*` list in `vm->compiler_roots` for `mark_compiler_roots()`. That
-field is `nullptr` outside compilation — it is not the emit session and not
-a second global VM.
+`had_error`). `Compiler` publishes the `EmitFun*` list in
+`heap->compiler_roots` for `mark_compiler_roots()`. That field is
+`nullptr` outside compilation — it is not the emit session and not a
+second global VM.
 
-See [VM_SPLIT.md](VM_SPLIT.md) for the plan to separate the heap from the
-interpreter. The same note records that this is preparation for a later
-semantic / type-check layer, not the type system itself.
+`add_constant` and string intern also pin in-flight values with
+`heap_push_temp` so those roots stay off the VM stack.
+
+See [VM_SPLIT.md](VM_SPLIT.md) for the Heap / VM / Compiler split. The
+same note records that this is preparation for a later semantic /
+type-check layer, not the type system itself.
 
 ## Why doesn’t the AST use the GC allocator?
 
 The AST lives only for one compile and is freed with `ast_free_program()`.
-Routing those nodes through `reallocate(VM*, …)` would force the parser to
-take a `VM*` and would let a mid-parse GC scan incomplete runtime state for
-no benefit. AST code uses ordinary `malloc` / `realloc` / `free` via the
-`AST_*` helpers in `ast.c`.
+Routing those nodes through `reallocate(Heap*, …)` would force the parser
+to take a `Heap*` and would let a mid-parse GC scan incomplete runtime
+state for no benefit. AST code uses ordinary `malloc` / `realloc` / `free`
+via the `AST_*` helpers in `ast.c`.
 
 ## Why tagged `Value` structs instead of NaN boxing?
 
