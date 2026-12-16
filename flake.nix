@@ -10,14 +10,16 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
-        # Clang 18 accepts -std=c23; GCC 13 still exposes c2x to Meson.
+        # Meson only offers c_std=c23 for Clang >= 18. pkgs.clangStdenv is
+        # still Clang 16 on Darwin in nixos-24.11, so pin LLVM 18 explicitly.
         # https://mesonbuild.com/Reference-manual_returned_compiler.html
-        clangStdenv = pkgs.clangStdenv;
+        llvm = pkgs.llvmPackages_18;
+        clangStdenv = llvm.stdenv;
         nativeBuildInputs = with pkgs; [
           meson
           ninja
           pkg-config
-          clang-tools # clang-format, clang-tidy
+          llvm.clang-tools # clang-format, clang-tidy (same LLVM as the compiler)
         ];
       in {
         packages.default = clangStdenv.mkDerivation {
