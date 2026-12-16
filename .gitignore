@@ -19,10 +19,6 @@
 result
 result-*
 
-# Lean / Lake (see also formal/.gitignore)
-formal/.lake/
-**/*.olean
-
 # Coverage / sanitizers
 *.gcda
 *.gcno
