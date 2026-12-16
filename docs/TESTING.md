@@ -67,7 +67,8 @@ as pass/fail gates yet. Example: [docs/bench/pointerize-compare.md](bench/pointe
 ## CI
 
 GitHub Actions workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
-runs on pushes to `main` and on pull requests:
+runs on pushes to `main` and on pull requests, unless the change is only
+Markdown or files under `docs/`:
 
 1. Enter the flake dev shell (`nix develop`).
 2. `meson setup` / `meson compile` / `meson test` (unit + smoke).

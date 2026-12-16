@@ -67,7 +67,9 @@ meson test -C build --benchmark
 Details: [docs/TESTING.md](docs/TESTING.md).
 
 CI (`.github/workflows/ci.yml`) builds with the Nix flake and runs
-`meson test` on `main` and pull requests. Benchmarks are not a CI gate.
+`meson test` on `main` and pull requests when code, tests, or the
+workflow change. Markdown-only and `docs/`-only updates skip CI.
+Benchmarks are not a CI gate.
 
 ## References
 
