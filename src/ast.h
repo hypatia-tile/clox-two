@@ -15,8 +15,14 @@ typedef enum {
 typedef struct {
   ResolveKind kind;
   int index; // local slot, upvalue index, or unused for global
-  bool is_captured;
 } ResolveInfo;
+
+// Filled by resolve for a name bound in a local scope.
+// slot < 0 means the name is not a local binding.
+typedef struct {
+  int slot;
+  bool is_captured;
+} LocalBinding;
 
 typedef enum {
   EXPR_BINARY,
@@ -150,6 +156,8 @@ struct Stmt {
       Expr* superclass; // VARIABLE expr or nullptr
       Stmt** methods;   // STMT_FUNCTION nodes
       int method_count;
+      LocalBinding binding;       // class name in the enclosing scope
+      LocalBinding super_binding; // synthetic "super" local, if any
     } class_;
 
     struct {
@@ -163,6 +171,9 @@ struct Stmt {
       Stmt** body;
       int body_count;
       // Filled by resolve(); consumed by emit.
+      LocalBinding binding; // function name in the enclosing scope
+      LocalBinding callee;  // slot 0: closure / receiver
+      LocalBinding param_bindings[UINT8_COUNT];
       int upvalue_count;
       struct {
         uint8_t index;
@@ -188,6 +199,7 @@ struct Stmt {
     struct {
       Token name;
       Expr* initializer; // may be nullptr
+      LocalBinding binding;
     } var;
 
     struct {
