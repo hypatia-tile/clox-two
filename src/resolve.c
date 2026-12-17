@@ -25,6 +25,7 @@ typedef struct {
   int depth;
   bool is_captured;
   bool defined;
+  LocalBinding* binding; // AST annotation updated when this local is captured
 } Local;
 
 typedef struct {
@@ -71,6 +72,7 @@ static void init_scope(CompilerScope* scope, CompilerScope* enclosing,
   local->depth = 0;
   local->is_captured = false;
   local->defined = true;
+  local->binding = nullptr;
   if (type != FUNCTION_FUNCTION && type != FUNCTION_NONE) {
     local->name.start = "this";
     local->name.length = 4;
@@ -112,6 +114,26 @@ static void add_local(Resolver* r, Token name) {
   local->depth = -1; // declared but not yet defined
   local->is_captured = false;
   local->defined = false;
+  local->binding = nullptr;
+}
+
+static void bind_local(Resolver* r, LocalBinding* binding) {
+  CompilerScope* scope = r->current;
+  if (scope->scope_depth == 0 || scope->local_count == 0) {
+    return;
+  }
+
+  Local* local = &scope->locals[scope->local_count - 1];
+  binding->slot = scope->local_count - 1;
+  binding->is_captured = local->is_captured;
+  local->binding = binding;
+}
+
+static void mark_captured(Local* local) {
+  local->is_captured = true;
+  if (local->binding != nullptr) {
+    local->binding->is_captured = true;
+  }
 }
 
 static void declare_variable(Resolver* r, Token* name) {
@@ -185,7 +207,7 @@ static int resolve_upvalue(Resolver* r, CompilerScope* scope, Token* name) {
 
   int local = resolve_local(r, scope->enclosing, name, false);
   if (local != -1) {
-    scope->enclosing->locals[local].is_captured = true;
+    mark_captured(&scope->enclosing->locals[local]);
     return add_upvalue(r, scope, (uint8_t)local, true, name);
   }
 
@@ -203,7 +225,6 @@ static void resolve_name(Resolver* r, Expr* expr, Token* name, bool for_write) {
   if (local != -1) {
     expr->resolve.kind = RESOLVE_LOCAL;
     expr->resolve.index = local;
-    expr->resolve.is_captured = r->current->locals[local].is_captured;
     return;
   }
 
@@ -228,30 +249,22 @@ static void resolve_function(Resolver* r, Stmt* stmt, FunctionType type) {
   CompilerScope scope;
   init_scope(&scope, r->current, type);
   r->current = &scope;
+  stmt->as.function.callee.slot = 0;
+  stmt->as.function.callee.is_captured = false;
+  scope.locals[0].binding = &stmt->as.function.callee;
   begin_scope(r);
 
   for (int i = 0; i < stmt->as.function.param_count; i++) {
     declare_variable(r, &stmt->as.function.params[i]);
     define_variable(r, &stmt->as.function.params[i]);
+    bind_local(r, &stmt->as.function.param_bindings[i]);
   }
 
   resolve_block(r, stmt->as.function.body, stmt->as.function.body_count);
 
-  // Stash upvalue count on the function stmt via a side channel:
-  // reuse resolve on a dummy — we store count in name.length's unused field?
-  // Better: put upvalue_count into a field we add... For now store in
-  // stmt->line's high bits? No — add to AST.
-  // We use the unused `line` on function... Actually store in resolve via
-  // a hack: put upvalue_count into stmt->as.function — we need a field.
-  // Looking at ast.h — I'll use a global map... Cleaner to extend AST.
-
   r->current = scope.enclosing;
 
-  // Temporarily park upvalue metadata on the function by packing into
-  // an attached array stored through a static isn't great. Extend AST:
-  // We already need upvalue descriptors at emit time. Store them by
-  // writing into stmt through fields we'll add in a follow-up edit.
-  // For this file, we set param_count's sibling — see ast update.
+  stmt->as.function.callee.is_captured = scope.locals[0].is_captured;
   stmt->as.function.upvalue_count = scope.upvalue_count;
   for (int i = 0; i < scope.upvalue_count; i++) {
     stmt->as.function.upvalues[i].index = scope.upvalues[i].index;
@@ -347,6 +360,7 @@ static void resolve_stmt(Resolver* r, Stmt* stmt) {
 
       declare_variable(r, &stmt->as.class_.name);
       define_variable(r, &stmt->as.class_.name);
+      bind_local(r, &stmt->as.class_.binding);
 
       if (stmt->as.class_.superclass != nullptr) {
         r->current_class = CLASS_SUBCLASS;
@@ -364,6 +378,10 @@ static void resolve_stmt(Resolver* r, Stmt* stmt) {
                              .type = TOKEN_SUPER};
         add_local(r, super_token);
         define_variable(r, &super_token);
+        bind_local(r, &stmt->as.class_.super_binding);
+        // Methods close over super; keep the slot captured so emit still
+        // closes it even when no method mentions super.
+        mark_captured(&r->current->locals[r->current->local_count - 1]);
       }
 
       for (int i = 0; i < stmt->as.class_.method_count; i++) {
@@ -389,6 +407,7 @@ static void resolve_stmt(Resolver* r, Stmt* stmt) {
     case STMT_FUNCTION:
       declare_variable(r, &stmt->as.function.name);
       define_variable(r, &stmt->as.function.name);
+      bind_local(r, &stmt->as.function.binding);
       resolve_function(r, stmt, FUNCTION_FUNCTION);
       break;
     case STMT_IF:
@@ -414,6 +433,7 @@ static void resolve_stmt(Resolver* r, Stmt* stmt) {
       break;
     case STMT_VAR:
       declare_variable(r, &stmt->as.var.name);
+      bind_local(r, &stmt->as.var.binding);
       if (stmt->as.var.initializer != nullptr) {
         resolve_expr(r, stmt->as.var.initializer);
       }

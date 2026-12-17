@@ -8,6 +8,7 @@
 
 // Bytecode emitter: walks a resolved AST and writes a Chunk.
 // Local slots match the resolver's numbering (slot 0 = callee / this).
+// Capture flags come from resolve; emit only chooses CLOSE_UPVALUE or POP.
 
 typedef struct {
   bool is_captured;
@@ -371,7 +372,7 @@ static void emit_stmt(Compiler* c, Stmt* stmt) {
         emit_bytes(c, OP_DEFINE_GLOBAL,
                    identifier_constant(c, &stmt->as.var.name), stmt->line);
       } else {
-        emit_add_local(c, false);
+        emit_add_local(c, stmt->as.var.binding.is_captured);
       }
       break;
 
@@ -426,7 +427,7 @@ static void emit_stmt(Compiler* c, Stmt* stmt) {
         emit_bytes(c, OP_DEFINE_GLOBAL,
                    identifier_constant(c, &stmt->as.function.name), stmt->line);
       } else {
-        emit_add_local(c, false);
+        emit_add_local(c, stmt->as.function.binding.is_captured);
       }
       break;
 
@@ -438,7 +439,7 @@ static void emit_stmt(Compiler* c, Stmt* stmt) {
       bool class_is_local = fun->scope_depth > 0;
       int class_slot = -1;
       if (class_is_local) {
-        emit_add_local(c, false);
+        emit_add_local(c, stmt->as.class_.binding.is_captured);
         class_slot = fun->local_count - 1;
       } else {
         emit_bytes(c, OP_DEFINE_GLOBAL, name_constant, stmt->line);
@@ -453,9 +454,10 @@ static void emit_stmt(Compiler* c, Stmt* stmt) {
         }
         emit_byte(c, OP_INHERIT, stmt->line);
 
-        // Synthetic "super" local (captured by methods that use super).
+        // Synthetic "super" local. Resolve marks it captured so this
+        // scope still ends with OP_CLOSE_UPVALUE.
         emit_begin_scope(c);
-        emit_add_local(c, true);
+        emit_add_local(c, stmt->as.class_.super_binding.is_captured);
       }
 
       // Push class for OP_METHOD (must not use scope_depth here — the super
@@ -497,11 +499,11 @@ static void emit_function(Compiler* c, Stmt* stmt) {
   fun.function->upvalue_count = stmt->as.function.upvalue_count;
 
   // Slot 0: reserved for the closure / receiver.
-  emit_add_local(c, false);
+  emit_add_local(c, stmt->as.function.callee.is_captured);
   emit_begin_scope(c);
 
   for (int i = 0; i < stmt->as.function.param_count; i++) {
-    emit_add_local(c, false);
+    emit_add_local(c, stmt->as.function.param_bindings[i].is_captured);
   }
 
   for (int i = 0; i < stmt->as.function.body_count; i++) {
@@ -529,13 +531,6 @@ static void emit_function(Compiler* c, Stmt* stmt) {
   for (int i = 0; i < stmt->as.function.upvalue_count; i++) {
     emit_byte(c, stmt->as.function.upvalues[i].is_local ? 1 : 0, stmt->line);
     emit_byte(c, stmt->as.function.upvalues[i].index, stmt->line);
-    if (stmt->as.function.upvalues[i].is_local) {
-      uint8_t idx = stmt->as.function.upvalues[i].index;
-      EmitFun* enclosing = c->current;
-      if (idx < enclosing->local_count) {
-        enclosing->locals[idx].is_captured = true;
-      }
-    }
   }
 }
 

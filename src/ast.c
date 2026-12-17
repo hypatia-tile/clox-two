@@ -17,6 +17,21 @@ Stmt* ast_new_stmt(StmtType type, int line) {
   memset(stmt, 0, sizeof(Stmt));
   stmt->type = type;
   stmt->line = line;
+  switch (type) {
+    case STMT_CLASS:
+      stmt->as.class_.binding.slot = -1;
+      stmt->as.class_.super_binding.slot = -1;
+      break;
+    case STMT_FUNCTION:
+      stmt->as.function.binding.slot = -1;
+      stmt->as.function.callee.slot = -1;
+      break;
+    case STMT_VAR:
+      stmt->as.var.binding.slot = -1;
+      break;
+    default:
+      break;
+  }
   return stmt;
 }
 

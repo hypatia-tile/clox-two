@@ -15,7 +15,7 @@ source text
 └────┬────┘
      ▼
 ┌─────────┐
-│ resolve │  annotate locals / upvalues / this / super
+│ resolve │  annotate locals / capture / upvalues / this / super
 └────┬────┘
      ▼
 ┌──────────┐
@@ -41,7 +41,7 @@ source text
 | `scanner` | Hand-written lexer (`Scanner*` session, no global) |
 | `ast` | Expression / statement node types |
 | `parser` | Recursive-descent + Pratt parser → AST |
-| `resolve` | Scope analysis; fills `ResolveInfo` on variable nodes |
+| `resolve` | Scope analysis; fills `ResolveInfo` on uses and capture flags on locals |
 | `compiler` | AST → bytecode (`compile(Heap*, source)`); stack `Compiler` session |
 | `vm` | Execute chunks; manage stack, frames, and VM GC roots |
 | `debug` | Disassembler |

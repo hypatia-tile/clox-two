@@ -22,3 +22,16 @@ fun outer() {
 }
 
 print outer()()();
+
+var escaped;
+{
+  fun countdown(n) {
+    print n;
+    if (n > 1) countdown(n - 1);
+  }
+  escaped = countdown;
+}
+fun callIt(fn) {
+  fn(3);
+}
+callIt(escaped);
