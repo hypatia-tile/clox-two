@@ -20,7 +20,9 @@ Lox semantics.
 The book’s clox compiler interleaves Pratt parsing with bytecode emission.
 That is compact, but local-variable allocation, upvalues, and jump patching
 live inside the parser. Separating phases keeps each file smaller and makes
-unit testing easier:
+unit testing easier. Capture belongs to resolve for the same reason: a use
+can be resolved before a later nested function captures that local, so the
+flag on the use is not enough to decide whether scope exit must close it.
 
 | Pass | Input | Output |
 |------|-------|--------|
@@ -31,9 +33,12 @@ A later `check` pass would sit after resolve and before emit; see
 [Later: typed clox](#later-typed-clox).
 
 Resolution walks the AST once, annotating each variable use with a
-*slot depth* (local) or *upvalue index* (closed-over). Emission then walks
-the same tree and writes opcodes. Forward references inside a function body
-are naturally fine because names are resolved on a complete tree.
+*slot depth* (local) or *upvalue index* (closed-over), and recording on
+each local whether a nested function captured it. Emission then walks the
+same tree, writes opcodes from those annotations, and at scope exit emits
+`OP_CLOSE_UPVALUE` or `OP_POP` from the local’s capture flag. Forward
+references inside a function body are naturally fine because names are
+resolved on a complete tree.
 
 Useful background (not assumed knowledge here):
 
