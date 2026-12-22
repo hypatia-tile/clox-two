@@ -1,5 +1,14 @@
 # FAQ
 
+## Why does Cursor load the record-decision skill through a link?
+
+Claude Code reads `.claude/skills/`. Cursor reads `.cursor/skills/`, and
+it also reads `.claude/skills/` for compatibility. The skill text stays
+in `.claude/skills/record-decision/SKILL.md`.
+`.cursor/skills/record-decision` is a symlink to that directory, so the
+skill shows up in Cursor’s project skill folder and an edit still lands
+in one file.
+
 ## Why pass `Scanner*`, `Heap*`, and `VM*` instead of globals?
 
 Crafting Interpreters uses file-scope `scanner` and `vm` globals so early

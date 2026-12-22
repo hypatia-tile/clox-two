@@ -49,6 +49,8 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
   Docs describe the current state; keep a reason only when it teaches, not as history.
   Update them in the same pull request as the change; see
   [.claude/skills/record-decision/SKILL.md](.claude/skills/record-decision/SKILL.md).
+  Claude Code loads that skill from `.claude/skills/`. Cursor loads the
+  same directory through `.cursor/skills/record-decision`.
 
 ## Code style
 
