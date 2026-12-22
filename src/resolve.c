@@ -7,6 +7,9 @@
 // https://craftinginterpreters.com/resolving-and-binding.html
 // https://craftinginterpreters.com/closures.html
 
+// Lookup miss inside one resolve walk. Not an AST sentinel.
+enum { RESOLVE_NOT_FOUND = -1 };
+
 typedef enum {
   FUNCTION_NONE,
   FUNCTION_FUNCTION,
@@ -197,46 +200,46 @@ static int resolve_local(Resolver* r, CompilerScope* scope, Token* name,
       return i;
     }
   }
-  return -1;
+  return RESOLVE_NOT_FOUND;
 }
 
 static int resolve_upvalue(Resolver* r, CompilerScope* scope, Token* name) {
   if (scope->enclosing == nullptr) {
-    return -1;
+    return RESOLVE_NOT_FOUND;
   }
 
   int local = resolve_local(r, scope->enclosing, name, false);
-  if (local != -1) {
+  if (local != RESOLVE_NOT_FOUND) {
     mark_captured(&scope->enclosing->locals[local]);
     return add_upvalue(r, scope, (uint8_t)local, true, name);
   }
 
   int upvalue = resolve_upvalue(r, scope->enclosing, name);
-  if (upvalue != -1) {
+  if (upvalue != RESOLVE_NOT_FOUND) {
     return add_upvalue(r, scope, (uint8_t)upvalue, false, name);
   }
 
-  return -1;
+  return RESOLVE_NOT_FOUND;
 }
 
 static void resolve_name(Resolver* r, Expr* expr, Token* name, bool for_write) {
   (void)for_write;
   int local = resolve_local(r, r->current, name, for_write);
-  if (local != -1) {
+  if (local != RESOLVE_NOT_FOUND) {
     expr->resolve.kind = RESOLVE_LOCAL;
     expr->resolve.index = local;
     return;
   }
 
   int upvalue = resolve_upvalue(r, r->current, name);
-  if (upvalue != -1) {
+  if (upvalue != RESOLVE_NOT_FOUND) {
     expr->resolve.kind = RESOLVE_UPVALUE;
     expr->resolve.index = upvalue;
     return;
   }
 
   expr->resolve.kind = RESOLVE_GLOBAL;
-  expr->resolve.index = -1;
+  expr->resolve.index = RESOLVE_INDEX_NONE;
 }
 
 static void resolve_block(Resolver* r, Stmt** statements, int count) {

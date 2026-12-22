@@ -8,7 +8,7 @@ Expr* ast_new_expr(ExprType type, int line) {
   expr->type = type;
   expr->line = line;
   expr->resolve.kind = RESOLVE_NONE;
-  expr->resolve.index = -1;
+  expr->resolve.index = RESOLVE_INDEX_NONE;
   return expr;
 }
 
@@ -19,15 +19,18 @@ Stmt* ast_new_stmt(StmtType type, int line) {
   stmt->line = line;
   switch (type) {
     case STMT_CLASS:
-      stmt->as.class_.binding.slot = -1;
-      stmt->as.class_.super_binding.slot = -1;
+      stmt->as.class_.binding.slot = LOCAL_SLOT_NONE;
+      stmt->as.class_.super_binding.slot = LOCAL_SLOT_NONE;
       break;
     case STMT_FUNCTION:
-      stmt->as.function.binding.slot = -1;
-      stmt->as.function.callee.slot = -1;
+      stmt->as.function.binding.slot = LOCAL_SLOT_NONE;
+      stmt->as.function.callee.slot = LOCAL_SLOT_NONE;
+      for (int i = 0; i < UINT8_COUNT; i++) {
+        stmt->as.function.param_bindings[i].slot = LOCAL_SLOT_NONE;
+      }
       break;
     case STMT_VAR:
-      stmt->as.var.binding.slot = -1;
+      stmt->as.var.binding.slot = LOCAL_SLOT_NONE;
       break;
     default:
       break;

@@ -65,6 +65,12 @@ The AST lives only for one compile and is freed with `ast_free_program()`.
 The parser does not need `Heap*` or `VM*`. AST code uses ordinary
 `malloc` / `realloc` / `free` via the `AST_*` helpers in `ast.c`.
 
+## Why is an unbound local slot `-1` instead of `0`?
+
+Slot 0 is reserved for the callee or receiver. `0` is therefore a real
+local slot, so an unbound `LocalBinding` uses `LOCAL_SLOT_NONE` (`-1`).
+A global use leaves `ResolveInfo.index` as `RESOLVE_INDEX_NONE`.
+
 ## Why tagged `Value` structs instead of NaN boxing?
 
 Clarity for v1. NaN boxing is a later optimization; see the book’s
