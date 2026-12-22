@@ -3,7 +3,7 @@ name: record-decision
 description: Keep clox-two's docs describing the repository as it is now, and explain the design choices that teach something — in docs/DESIGN.md, docs/FAQ.md, docs/ARCHITECTURE.md or AGENTS.md — as part of the same change. Use when the owner asks for it. Otherwise suggest it to the owner, without running it, when a change makes a doc statement untrue, introduces a choice a reader would question, diverges from the book, or reveals a trap.
 ---
 
-Docs (`docs/`, `README.md`, `AGENTS.md`, `.claude/skills/`) describe clox-two as it is now.
+Docs (`docs/`, `README.md`, `AGENTS.md`, `.claude/skills/`, `.cursor/skills/`) describe clox-two as it is now.
 
 - Fix every statement the change makes untrue, in the same PR, as a `docs:` commit.
   Rewrite in place; delete what no longer exists.
