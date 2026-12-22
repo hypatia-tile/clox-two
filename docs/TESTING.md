@@ -1,6 +1,6 @@
 # Testing and benchmarks
 
-The viewpoints and their groups are listed in
+The viewpoints, groups, and techniques are listed in
 [TEST_PLAN.md](TEST_PLAN.md). This file describes how the current suite
 runs.
 

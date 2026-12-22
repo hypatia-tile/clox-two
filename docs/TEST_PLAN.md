@@ -1,9 +1,9 @@
 # Test plan
 
 This plan lists what clox-two should check. How to run the current suite
-is in [TESTING.md](TESTING.md). The groups below collect viewpoints that
-fail for the same reason. Implementation of the missing cases is
-separate work.
+is in [TESTING.md](TESTING.md). The groups collect viewpoints that fail
+for the same reason. The last section applies a test technique to each
+group. Implementation of the missing cases is separate work.
 
 A viewpoint is one thing a test can observe. The list follows the
 pipeline, then the driver. It includes behavior the suite already checks
@@ -69,8 +69,8 @@ and behavior it does not.
 ## Resolve
 
 - **R1.** A local use is `RESOLVE_LOCAL` with the slot resolve assigned.
-  Slot 0 is the callee or receiver, so the first local in a function is
-  slot 1. A top-level block has no slot 0.
+  Slot 0 is reserved in every scope, so the first user local is slot 1.
+  In a function or method, slot 0 is the callee or receiver.
 - **R2.** A global use is `RESOLVE_GLOBAL`, and `index` is
   `RESOLVE_INDEX_NONE`.
 - **R3.** A use of an enclosing local is `RESOLVE_UPVALUE`. The index
@@ -95,8 +95,8 @@ and behavior it does not.
 - **R14.** `this` outside a class is an error. `super` outside a class,
   or in a class with no superclass, is an error.
 - **R15.** A class that names itself as its superclass is an error.
-- **R16.** More than 255 locals in one function, or more than 255
-  upvalues, is an error.
+- **R16.** A function scope holds 256 locals, including slot 0, and 256
+  upvalues. One more of either is an error.
 
 ## Emit and compile limits
 
@@ -108,7 +108,7 @@ and behavior it does not.
   still receives the instance as `this`.
 - **E4.** `init` returns the receiver when the body does not return a
   value. Any other function returns `nil`.
-- **E5.** More than 255 constants in one chunk is an error.
+- **E5.** One chunk holds 256 constants. A 257th constant is an error.
 - **E6.** A jump or loop farther than 65535 bytes is an error.
 
 ## Values and expressions
@@ -249,3 +249,210 @@ not reach resolve. A resolve error must not reach the VM.
 
 G14 depends on G13. A table or intern bug can look like a GC bug, so
 table cases run without collection first.
+
+## Techniques
+
+Each group uses the technique that matches its inputs. Cases below are
+the ones the technique produces. A case already covered by the current
+suite stays in the plan so a later change can see the intended check.
+Harness choice follows [TESTING.md](TESTING.md): unit tests for module
+results and error status, smoke tests for stable stdout.
+
+### Equivalence partitions
+
+Use partitions when the input falls into a few classes and every member
+of a class should behave the same way.
+
+**G1. Tokens.** One case per class: single-character punctuation, a
+two-character operator and its one-character prefix, each keyword, an
+identifier that only starts like a keyword, an identifier with a digit
+and `_`, an integer, a fraction, a string, a newline inside a string, a
+`//` comment, each kind of whitespace, an unexpected character, an
+unterminated string, and EOF. Assert the token type, the lexeme, and the
+line. This belongs in `test_scanner`.
+
+**G2. AST shape.** One parse per expression form and per statement form.
+Add `a + b + c` for left association, `1 + 2 * 3` for precedence,
+`a = b = 1` for right-associative assignment, and one `for` with every
+clause present plus one `for` with each clause omitted. Assert node
+types and child links in `test_parser`.
+
+**G8. Expression values.** Partition `+` into number-number,
+string-string, and mixed. Partition equality into same number, different
+number, same string contents, `nil` with `nil`, `true` with `false`, and
+different types. Partition truthiness into `nil`, `false`, `true`, `0`,
+and `""`. Partition `print` by value kind. Run these as smoke scripts so
+stdout is the oracle. `test_value` keeps the direct `values_equal`
+checks, including one interned string pair.
+
+**G11. Objects.** Partition a class call into “has `init`” and “no
+`init`”. Partition property access into field, method, bound method
+called later, missing name, and receiver that is not an instance.
+Partition inheritance into inherited method, override, and `super`.
+Smoke scripts cover the happy paths. `test_vm_errors` covers the
+runtime failures.
+
+### Boundary values
+
+Use boundaries when a limit is a count, a size, or a reserved slot.
+
+| Limit | On the boundary | Just past the boundary | Group |
+| --- | --- | --- | --- |
+| Call arguments | 255 arguments parse | 256 arguments are a parse error | G3 |
+| Parameters | 255 parameters parse | 256 parameters are a parse error | G3 |
+| Locals in one function | 256 locals, including slot 0, resolve | a 257th local is a resolve error | G6 |
+| Upvalues in one function | 256 upvalues resolve | a 257th upvalue is a resolve error | G6 |
+| Constants in one chunk | 256 constants emit | a 257th constant is a compile error | G7 |
+| Jump distance | a jump of 65535 bytes emits | one byte farther is a compile error | G7 |
+| Call frames | 64 frames, including the script, run | a 65th frame is a runtime error | G10 |
+| Local slot | slot 0 is reserved; the first user local is slot 1 | a global use does not use a local slot | G5 |
+| Arena chunk | an allocation that fills the chunk stays in it | the next allocation starts a new chunk, and a request larger than the chunk succeeds | G4 |
+| Table load | inserts stay reachable up to the load factor | the insert that grows the table still finds earlier keys | G13 |
+
+The 255 and 256 programs are large. Generate the source in the unit
+test rather than checking in a long `.lox` file. Jump and frame limits
+can use a generated loop or a recursive function.
+
+### Decision tables
+
+Use a decision table when the result depends on a combination of
+conditions.
+
+**G3 and G6. Rejection.** Columns are the pass that should reject the
+program.
+
+| Condition | Parse | Resolve | Runs |
+| --- | --- | --- | --- |
+| Source is a valid program | accept | accept | yes |
+| Syntax is incomplete | reject | not reached | no |
+| Assignment target is invalid | reject | not reached | no |
+| Local read in its own initializer | accept | reject | no |
+| Duplicate local in one scope | accept | reject | no |
+| `return` at top level | accept | reject | no |
+| Value `return` in `init` | accept | reject | no |
+| `this` outside a class | accept | reject | no |
+| `super` with no superclass | accept | reject | no |
+| Class inherits from itself | accept | reject | no |
+
+Assert `parse()` or `resolve()` directly where the test links those
+modules. `test_vm_errors` asserts `INTERPRET_COMPILE_ERROR` for the
+same programs.
+
+**G5. Name binding.** Columns are the scope that owns the name.
+
+| Use | Kind | Extra check |
+| --- | --- | --- |
+| Name declared in the current function or block | `RESOLVE_LOCAL` | slot matches the declaration |
+| Name declared in an enclosing function | `RESOLVE_UPVALUE` | upvalue index and `is_local` |
+| Name declared in a function outside that | `RESOLVE_UPVALUE` | the upvalue refers to an enclosing upvalue |
+| Name not declared locally | `RESOLVE_GLOBAL` | `index` is `RESOLVE_INDEX_NONE` |
+| `this` in a method | `RESOLVE_LOCAL` | slot 0 |
+| `super` in a subclass method | upvalue of the synthetic local | the subclass binding is captured |
+
+Assert these on the AST in `test_resolve`. Include a local that is used
+before a nested function captures it, and a subclass whose methods never
+mention `super`.
+
+**G7. Scope exit and calls.**
+
+| Situation | Emit |
+| --- | --- |
+| Local captured by a nested function | `OP_CLOSE_UPVALUE` |
+| Local not captured | `OP_POP` |
+| Unused `super` local of a subclass | `OP_CLOSE_UPVALUE` |
+| `obj.method(args)` | `OP_INVOKE` |
+| `super.method(args)` | `OP_SUPER_INVOKE` |
+| Bound method or function call | `OP_CALL` |
+| `init` reaches the end of the body | return slot 0 |
+| Other function reaches the end of the body | return `nil` |
+
+The current suite does not disassemble chunks. Until it does, check the
+observable result: an escaped closure still sees the closed value, and
+`obj.method()` and `var m = obj.method; m()` both bind `this`.
+
+**G8. `+` and comparison.** The `+` table has number, string, and other
+on each side. Only number-number and string-string succeed. Comparison
+succeeds only for two numbers. Mixed operands are
+`INTERPRET_RUNTIME_ERROR`.
+
+**G12. Runtime failure.** One row per failure already named in X1–X3
+and in the object and call groups: undefined global, assignment to an
+undefined global, wrong arity, call of a non-callable, missing
+property, property access on a non-instance, non-class superclass,
+stack overflow, and a numeric operator on a non-number. Assert
+`INTERPRET_RUNTIME_ERROR`. One case then runs a valid program on the
+same `VM` (X4).
+
+### State transitions
+
+Use states when the same input means different things before and after
+an event.
+
+**G4. Arena.** `AstProgram` starts zeroed. `parse()` initializes the
+arena. Success leaves the arena owned by the program.
+`ast_free_program()` returns it to the released state. A failed parse
+also releases it. From the released state, `parse()` may run again.
+From the owned state, a second `parse()` without a free is outside the
+contract in [FAQ](FAQ.md#why-must-astprogram-be-zero-initialized-before-parse).
+The unit test covers zeroed → parsed → freed → parsed, and failed →
+parsed.
+
+**G9 and G10. Bindings and upvalues.** A local is declared, then
+defined, then read. A read between declare and define is the
+self-initializer error. A captured local is open while its frame lives,
+then closed when the scope or the call ends. After the close, a read
+and a write use the closed value. Cover these orders:
+
+1. Declare, define, read.
+2. Declare, read in the initializer, expect a compile error.
+3. Capture, leave the scope, read the closed value.
+4. Capture, leave the scope, assign, read the new value from another
+   closure that shares the upvalue.
+5. Call a function twice and observe two separate captured locals.
+
+**G14. Collection.** An object is allocated, made reachable from one
+root class, then the root is dropped. Roots to exercise separately:
+stack slot, global, call frame, open upvalue, closed upvalue, method
+table, instance field, and a compile-time temporary. After
+`collect_garbage()`, the reachable object still works and a dropped
+temporary string can be interned again. `test_table` stays free of
+forced collection. A new unit test calls `collect_garbage()` directly
+so the case does not depend on the 1 MiB threshold.
+
+**G15. Process and REPL.** The process starts, then runs a file, a
+compile error, a runtime error, a missing path, or a bad argument
+count, and exits with the code in D1–D3. The REPL starts a `VM`, runs
+one line that defines a global, then runs a second line that reads it.
+A shell test around `clox` covers exit codes. A unit test that calls
+`interpret()` twice on one `VM` covers D4 and X4.
+
+### Scenarios
+
+Use a short scenario when the interesting result is a sequence of
+happy-path steps. Keep one smoke script per scenario, with the printed
+lines as the oracle.
+
+- Arithmetic and grouping, already in `arith.lox`.
+- Variables, blocks, and a hidden outer name (F2).
+- `if` with and without `else`, `while`, and a `for` whose variable is
+  printed after the loop (F3–F5).
+- Functions, recursion, and a bare `return` (F6, F8).
+- A closure that increments a captured local, two factories with
+  separate locals, and two closures that share one local (F9, F10).
+- An escaped recursive local function, already in `closures.lox`.
+- A class with fields, `init`, a method, and a bound method called
+  later (C1–C5).
+- A subclass that inherits one method, overrides another, and calls
+  `super` (C6, C7).
+
+`test_vm_arith` and `test_vm_lang` may keep status-only checks. A
+scenario whose point is the printed value belongs in smoke, where
+stdout is compared.
+
+### What stays out of `meson test`
+
+Benchmarks stay on `meson test --benchmark`. Out-of-memory exits,
+`DEBUG_PRINT_CODE`, and `DEBUG_TRACE_EXECUTION` stay manual. The jump
+and constant limits are in `meson test` only if the unit test can build
+the source in memory; otherwise they stay manual and the plan keeps the
+boundary row.
