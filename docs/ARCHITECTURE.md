@@ -2,29 +2,95 @@
 
 High-level map of the codebase. Details live in headers next to each `.c` file.
 
+```mermaid
+flowchart TD
+  src["source text"] --> scanner["scanner: tokens"]
+  scanner --> parser["parser: AST Expr / Stmt"]
+  parser --> resolve["resolve: locals, capture, upvalues, this, super"]
+  resolve --> compiler["compiler: Chunk + nested ObjFunction"]
+  compiler --> vm["vm: stack machine; Heap owns objects"]
 ```
-source text
-    │
-    ▼
-┌─────────┐
-│ scanner │  tokens
-└────┬────┘
-     ▼
-┌─────────┐
-│ parser  │  AST (Expr / Stmt)
-└────┬────┘
-     ▼
-┌─────────┐
-│ resolve │  annotate locals / capture / upvalues / this / super
-└────┬────┘
-     ▼
-┌──────────┐
-│ compiler │  Chunk + ObjFunction nest
-└────┬─────┘
-     ▼
-┌─────────┐
-│   vm    │  stack machine; Heap owns objects / GC storage
-└─────────┘
+
+## Parse to AST
+
+The parser builds a pointer tree. Each `Expr` or `Stmt` is a separate
+arena allocation. Children are pointers, not indexes. Resolve later writes
+annotations onto those same nodes; it does not rebuild the tree.
+
+`1 + 2`:
+
+```mermaid
+flowchart TD
+  start["parse_precedence"] --> n1["read NUMBER 1"]
+  n1 --> lit1["EXPR_LITERAL 1"]
+  lit1 --> plus["read PLUS"]
+  plus --> binary["binary"]
+  binary --> n2["read NUMBER 2"]
+  n2 --> lit2["EXPR_LITERAL 2"]
+  lit1 --> node["EXPR_BINARY PLUS"]
+  lit2 --> node
+```
+
+```mermaid
+flowchart TD
+  bin["EXPR_BINARY PLUS"]
+  left["EXPR_LITERAL 1"]
+  right["EXPR_LITERAL 2"]
+  bin --> left
+  bin --> right
+```
+
+`print 1 + 2;`:
+
+```mermaid
+flowchart TD
+  printStmt["STMT_PRINT"] --> bin["EXPR_BINARY PLUS"]
+  bin --> one["EXPR_LITERAL 1"]
+  bin --> two["EXPR_LITERAL 2"]
+```
+
+`a + b + c;` is left-associative, so the tree is `(a + b) + c`:
+
+```mermaid
+flowchart TD
+  stmt["STMT_EXPRESSION"] --> top["EXPR_BINARY PLUS"]
+  top --> left["EXPR_BINARY PLUS"]
+  top --> c["EXPR_VARIABLE c"]
+  left --> a["EXPR_VARIABLE a"]
+  left --> b["EXPR_VARIABLE b"]
+```
+
+`{ var a = 1; print a; }`:
+
+```mermaid
+flowchart TD
+  block["STMT_BLOCK"] --> var["STMT_VAR a"]
+  block --> printStmt["STMT_PRINT"]
+  var --> lit["EXPR_LITERAL 1"]
+  printStmt --> name["EXPR_VARIABLE a"]
+```
+
+Arena order follows parse order, not the picture of the tree. For
+`1 + 2`, the left literal is allocated first, then the right literal,
+then the parent. The parent stores pointers to the earlier nodes.
+
+```mermaid
+flowchart LR
+  lit1["LITERAL 1"] --> lit2["LITERAL 2"] --> parent["BINARY PLUS"]
+  parent -.->|left| lit1
+  parent -.->|right| lit2
+```
+
+For `a + b + c;`:
+
+```mermaid
+flowchart LR
+  a["VAR a"] --> b["VAR b"] --> ab["BINARY a+b"] --> c["VAR c"] --> abc["BINARY top"] --> stmt["STMT_EXPRESSION"]
+  ab -.->|left| a
+  ab -.->|right| b
+  abc -.->|left| ab
+  abc -.->|right| c
+  stmt -.->|expression| abc
 ```
 
 ## Modules

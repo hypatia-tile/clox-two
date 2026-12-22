@@ -56,10 +56,18 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 
 ## Pipeline
 
+```mermaid
+flowchart LR
+  source["source"] --> scanner["scanner"]
+  scanner --> parser["parser AST"]
+  parser --> resolve["resolve"]
+  resolve --> emit["emit"]
+  emit --> vm["VM"]
 ```
-source → scanner → parser (AST) → resolve → emit → VM
-         \________ pass 1 ______/   \___ pass 2 ___/
-```
+
+Pass 1 is scanner through parser. Pass 2 is resolve through emit.
+Parse and allocation diagrams are in
+[ARCHITECTURE.md](docs/ARCHITECTURE.md#parse-to-ast).
 
 ## Benchmarks
 

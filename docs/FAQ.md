@@ -66,6 +66,27 @@ The AST lives only for one compile. `AstProgram` owns an arena, and
 `Heap*` or `VM*`. AST nodes and parse-time arrays come from the arena,
 not from `reallocate(Heap*, …)`.
 
+## Why is the AST a pointer tree instead of a dense index array?
+
+A pointer tree matches the recursive parser: `binary()` already holds the
+left child, parses the right child, and links both into a new parent.
+Resolve and emit walk those pointers. A dense array of indexes would make
+allocation a few append-only tables, but every walk would chase indexes
+instead of pointers. The compile-scoped arena already frees the whole
+tree at once, so the pointer tree does not need per-node `free`.
+
+Nodes are allocated in parse order. For `1 + 2`, the two literals are
+allocated before the `EXPR_BINARY` parent. The tree shape and the arena
+order are therefore different; see
+[ARCHITECTURE.md](ARCHITECTURE.md#parse-to-ast).
+
+## Why must `AstProgram` be zero-initialized before `parse()`?
+
+`parse()` calls `arena_init()` on `out->arena` and does not inspect a
+previous arena. A zero-initialized `AstProgram`, or one already released
+with `ast_free_program()`, has a null chunk list. Reusing a live program
+without freeing it first leaks the old arena.
+
 ## Why is an unbound local slot `-1` instead of `0`?
 
 Slot 0 is reserved for the callee or receiver. `0` is therefore a real
