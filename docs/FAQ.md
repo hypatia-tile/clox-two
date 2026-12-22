@@ -61,9 +61,10 @@ that role.
 
 ## Why doesn’t the AST use the GC allocator?
 
-The AST lives only for one compile and is freed with `ast_free_program()`.
-The parser does not need `Heap*` or `VM*`. AST code uses ordinary
-`malloc` / `realloc` / `free` via the `AST_*` helpers in `ast.c`.
+The AST lives only for one compile. `AstProgram` owns an arena, and
+`ast_free_program()` destroys that arena. The parser does not need
+`Heap*` or `VM*`. AST nodes and parse-time arrays come from the arena,
+not from `reallocate(Heap*, …)`.
 
 ## Why is an unbound local slot `-1` instead of `0`?
 

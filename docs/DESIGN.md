@@ -78,8 +78,10 @@ Keep ownership boring so readers can audit leaks by eye:
   owns the open-upvalue list and execution roots. GC asks the client to
   mark those roots through `HeapMarkRootsFn`; see [FAQ](FAQ.md).
 - The **compiler** owns the AST for the duration of one `compile()` call,
-  then frees it after emission (or on error). AST nodes use a separate
-  non-GC allocator (`ast_alloc.h`), not `reallocate(Heap*, …)`.
+  then frees it after emission (or on error). `AstProgram` owns a
+  compile-scoped arena (`ast_alloc.h`); nodes and arrays come from that
+  arena, not from `reallocate(Heap*, …)`. Resolve annotations stay on the
+  AST nodes.
 - **Chunks** are owned by `ObjFunction` objects once compilation finishes.
 - Strings are interned in the heap’s string table; equal contents share one
   `ObjString`.
