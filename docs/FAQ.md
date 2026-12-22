@@ -66,6 +66,16 @@ The AST lives only for one compile. `AstProgram` owns an arena, and
 `Heap*` or `VM*`. AST nodes and parse-time arrays come from the arena,
 not from `reallocate(Heap*, …)`.
 
+## Why does expression parsing use a Pratt parser?
+
+A precedence table lets one loop handle prefix operators, infix
+operators, calls, and assignment. The book’s jlox parser uses the same
+shape. `parse_precedence()` keeps consuming infix operators while the
+next token binds at least as tightly as the caller requested.
+`binary()` asks for a tighter right-hand parse, so operators of equal
+precedence group to the left. See
+[ARCHITECTURE.md](ARCHITECTURE.md#pratt-parser).
+
 ## Why is the AST a pointer tree instead of a dense index array?
 
 A pointer tree matches the recursive parser: `binary()` already holds the

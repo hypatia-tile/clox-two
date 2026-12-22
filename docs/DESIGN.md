@@ -44,7 +44,8 @@ The AST is a pointer tree. `binary()` keeps the already-parsed left
 operand, parses the right operand, then allocates the parent and stores
 both child pointers. `a + b + c` therefore becomes `(a + b) + c`. See
 [ARCHITECTURE.md](ARCHITECTURE.md#parse-to-ast) for the parse and memory
-diagrams.
+diagrams, and [ARCHITECTURE.md](ARCHITECTURE.md#pratt-parser) for
+precedence and associativity.
 
 Useful background (not assumed knowledge here):
 

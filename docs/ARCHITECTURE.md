@@ -93,6 +93,96 @@ flowchart LR
   stmt -.->|expression| abc
 ```
 
+## Pratt parser
+
+Expression parsing is a Pratt parser in `parse_precedence()`. Each token
+type has a `ParseRule`: an optional prefix function, an optional infix
+function, and a precedence. A higher precedence binds tighter.
+
+| Precedence | Operators |
+|------------|-----------|
+| `PREC_CALL` | `(` `.` |
+| `PREC_UNARY` | `!` `-` |
+| `PREC_FACTOR` | `*` `/` |
+| `PREC_TERM` | `+` `-` |
+| `PREC_COMPARISON` | `<` `>` `<=` `>=` |
+| `PREC_EQUALITY` | `==` `!=` |
+| `PREC_AND` | `and` |
+| `PREC_OR` | `or` |
+| `PREC_ASSIGNMENT` | `=` |
+
+`expression()` starts at `PREC_ASSIGNMENT`, the lowest binding level.
+
+```mermaid
+flowchart TD
+  start["parse_precedence P"] --> adv["advance"]
+  adv --> prefix["prefix rule builds the left expression"]
+  prefix --> check{"current token precedence >= P?"}
+  check -->|yes| infix["advance and run infix rule<br/>left expression becomes the new expr"]
+  infix --> check
+  check -->|no| done["return expr"]
+```
+
+An infix rule receives the expression already parsed on its left.
+`binary()` then parses the right operand at one level tighter than its
+own operator. That makes `+`, `-`, `*`, and `/` left-associative: a
+following operator of the same precedence stays outside the right-hand
+parse.
+
+`1 + 2 * 3` becomes `1 + (2 * 3)`:
+
+```mermaid
+flowchart TD
+  expr["expression: parse_precedence ASSIGNMENT"] --> one["prefix: LITERAL 1"]
+  one --> plus{"PLUS precedence TERM >= ASSIGNMENT"}
+  plus --> binPlus["binary left = 1"]
+  binPlus --> rhs["parse_precedence FACTOR"]
+  rhs --> two["prefix: LITERAL 2"]
+  two --> star{"STAR precedence FACTOR >= FACTOR"}
+  star --> binStar["binary left = 2"]
+  binStar --> three["parse_precedence UNARY: LITERAL 3"]
+  three --> mul["BINARY STAR"]
+  two --> mul
+  mul --> add["BINARY PLUS"]
+  one --> add
+```
+
+```mermaid
+flowchart TD
+  plus["EXPR_BINARY PLUS"]
+  one["EXPR_LITERAL 1"]
+  star["EXPR_BINARY STAR"]
+  two["EXPR_LITERAL 2"]
+  three["EXPR_LITERAL 3"]
+  plus --> one
+  plus --> star
+  star --> two
+  star --> three
+```
+
+`1 * 2 + 3` becomes `(1 * 2) + 3`. After `1 * 2`, the next token is `+`.
+`PREC_TERM` is below the `PREC_UNARY` requested by the `*` parse, so that
+inner parse returns `2`. The outer `+` then takes `(1 * 2)` as its left
+child.
+
+```mermaid
+flowchart TD
+  plus["EXPR_BINARY PLUS"]
+  star["EXPR_BINARY STAR"]
+  one["EXPR_LITERAL 1"]
+  two["EXPR_LITERAL 2"]
+  three["EXPR_LITERAL 3"]
+  plus --> star
+  plus --> three
+  star --> one
+  star --> two
+```
+
+Assignment is a prefix/infix special case on names, not a `binary()`
+call. `variable()` accepts `=` only when `can_assign` is true, which is
+when the current precedence is `PREC_ASSIGNMENT` or lower. The right-hand
+side is a full `expression()`, so `a = b = c` groups to the right.
+
 ## Modules
 
 | Module | Role |
