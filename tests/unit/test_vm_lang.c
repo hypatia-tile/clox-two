@@ -21,6 +21,10 @@ int main(void) {
             "print a(); print a(); print b();",
             "closure isolation");
   expect_ok(&vm,
+            "var f; { fun countdown(n) { if (n > 1) countdown(n - 1); } "
+            "f = countdown; } fun callIt(fn) { fn(3); } callIt(f);",
+            "escaped recursive local");
+  expect_ok(&vm,
             "class Counter { init() { this.n = 0; } bump() { this.n = this.n + "
             "1; return this.n; } } var c = Counter(); print c.bump(); print "
             "c.bump();",

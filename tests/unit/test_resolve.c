@@ -33,6 +33,38 @@ int main(void) {
          "global kind");
   ast_free_program(&program);
 
+  expect(parse("{ var a = 1; print a; fun f() { return a; } }", &program),
+         "parse capture after use");
+  expect(resolve(&program), "resolve capture after use");
+  Stmt* captured_block = program.statements[0];
+  Stmt* captured_var = captured_block->as.block.statements[0];
+  expect(captured_var->type == STMT_VAR, "captured var");
+  expect(captured_var->as.var.binding.slot == 1, "captured slot");
+  expect(captured_var->as.var.binding.is_captured, "use then capture");
+  ast_free_program(&program);
+
+  expect(parse("{ var a = 1; print a; }", &program), "parse uncaptured");
+  expect(resolve(&program), "resolve uncaptured");
+  Stmt* plain_var = program.statements[0]->as.block.statements[0];
+  expect(!plain_var->as.var.binding.is_captured, "uncaptured local");
+  ast_free_program(&program);
+
+  expect(
+      parse("{ fun countdown(n) { if (n > 1) countdown(n - 1); } }", &program),
+      "parse recursive local");
+  expect(resolve(&program), "resolve recursive local");
+  Stmt* recursive = program.statements[0]->as.block.statements[0];
+  expect(recursive->type == STMT_FUNCTION, "recursive fun");
+  expect(recursive->as.function.binding.is_captured, "recursive name captured");
+  ast_free_program(&program);
+
+  expect(parse("class A {} class B < A {}", &program), "parse unused super");
+  expect(resolve(&program), "resolve unused super");
+  Stmt* subclass = program.statements[1];
+  expect(subclass->type == STMT_CLASS, "subclass");
+  expect(subclass->as.class_.super_binding.is_captured, "super captured");
+  ast_free_program(&program);
+
   if (failures != 0) {
     return 1;
   }
