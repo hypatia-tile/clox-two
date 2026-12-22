@@ -12,13 +12,20 @@ typedef enum {
   RESOLVE_GLOBAL,  // global name (constant index filled at emit time)
 } ResolveKind;
 
+// Unused ResolveInfo.index (globals, or not yet resolved).
+enum { RESOLVE_INDEX_NONE = -1 };
+
 typedef struct {
   ResolveKind kind;
-  int index; // local slot, upvalue index, or unused for global
+  int index; // local slot, upvalue index, or RESOLVE_INDEX_NONE for global
 } ResolveInfo;
 
+// Unbound LocalBinding.slot. Slot 0 is the callee / receiver, so 0 cannot
+// mean "not a local".
+enum { LOCAL_SLOT_NONE = -1 };
+
 // Filled by resolve for a name bound in a local scope.
-// slot < 0 means the name is not a local binding.
+// slot == LOCAL_SLOT_NONE means the name is not a local binding.
 typedef struct {
   int slot;
   bool is_captured;

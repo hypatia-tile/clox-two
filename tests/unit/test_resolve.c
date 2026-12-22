@@ -31,6 +31,28 @@ int main(void) {
   expect(program.statements[0]->as.print.expression->resolve.kind ==
              RESOLVE_GLOBAL,
          "global kind");
+  expect(program.statements[0]->as.print.expression->resolve.index ==
+             RESOLVE_INDEX_NONE,
+         "global index unused");
+  ast_free_program(&program);
+
+  expect(parse("var a = 1;", &program), "parse global var");
+  expect(resolve(&program), "resolve global var");
+  expect(program.statements[0]->as.var.binding.slot == LOCAL_SLOT_NONE,
+         "global var unbound");
+  ast_free_program(&program);
+
+  expect(parse("fun add(a) { return a; }", &program), "parse params");
+  Stmt* fun = program.statements[0];
+  expect(fun->as.function.param_bindings[0].slot == LOCAL_SLOT_NONE,
+         "param unbound before resolve");
+  expect(fun->as.function.param_bindings[1].slot == LOCAL_SLOT_NONE,
+         "unused param slot unbound");
+  expect(resolve(&program), "resolve params");
+  expect(fun->as.function.callee.slot == 0, "callee slot");
+  expect(fun->as.function.param_bindings[0].slot == 1, "param slot");
+  expect(fun->as.function.param_bindings[1].slot == LOCAL_SLOT_NONE,
+         "unused param stays unbound");
   ast_free_program(&program);
 
   expect(parse("{ var a = 1; print a; fun f() { return a; } }", &program),
