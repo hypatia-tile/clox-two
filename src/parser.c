@@ -700,7 +700,8 @@ bool parse(const char* source, AstProgram* out) {
   init_scanner(&parser.scanner, source);
   advance(&parser);
 
-  arena_destroy(&out->arena);
+  // *out must be fresh or already released with ast_free_program.
+  // Do not destroy first: an uninitialized AstProgram has no valid arena.
   arena_init(&out->arena);
   parser.arena = &out->arena;
   out->statements = nullptr;
