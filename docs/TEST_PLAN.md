@@ -1,13 +1,17 @@
 # Test plan
 
-This plan lists what clox-two should check. How to run the current suite
-is in [TESTING.md](TESTING.md). The groups collect viewpoints that fail
-for the same reason. The last section applies a test technique to each
-group. Implementation of the missing cases is separate work.
+This plan lists what clox-two should check. How to run the suite is in
+[TESTING.md](TESTING.md). Why the pipeline, arena, and bindings are
+shaped this way is in [DESIGN.md](DESIGN.md),
+[ARCHITECTURE.md](ARCHITECTURE.md), and [FAQ.md](FAQ.md). Lox semantics
+follow the book; the viewpoints name the observations this tree checks.
+
+The groups collect viewpoints that fail for the same reason. The last
+section applies a test technique to each group. The suite does not yet
+cover every viewpoint.
 
 A viewpoint is one thing a test can observe. The list follows the
-pipeline, then the driver. It includes behavior the suite already checks
-and behavior it does not.
+pipeline, then the driver.
 
 ## Scanner
 
@@ -38,9 +42,11 @@ and behavior it does not.
   `true`. An omitted initializer or increment is absent. A `var`
   initializer is a `STMT_VAR` in that block.
 - **P4.** Binary operators of the same precedence associate to the left.
-  `*` binds tighter than `+`. Assignment associates to the right.
+  `*` binds tighter than `+`. Assignment associates to the right. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#pratt-parser).
 - **P5.** `and` binds tighter than `or`. Comparison binds tighter than
-  equality. Call and `.` bind tighter than unary.
+  equality. Call and `.` bind tighter than unary. The precedence table
+  is in [ARCHITECTURE.md](ARCHITECTURE.md#pratt-parser).
 - **P6.** A class may omit the superclass. Methods are function nodes.
 - **P7.** A successful parse returns a program the caller frees with
   `ast_free_program()`.
@@ -53,11 +59,13 @@ and behavior it does not.
 - **P11.** After an error, the parser synchronizes and still reports
   failure for the program.
 - **P12.** `parse()` requires a zero-initialized `AstProgram`, or one
-  already released with `ast_free_program()`.
+  already released with `ast_free_program()`. See
+  [FAQ.md](FAQ.md#why-must-astprogram-be-zero-initialized-before-parse).
 
 ## Arena
 
 - **A1.** Each AST node and parse-time array comes from the program arena.
+  Ownership is in [FAQ.md](FAQ.md#why-doesnt-the-ast-use-the-gc-allocator).
 - **A2.** Every allocation is aligned to `alignof(max_align_t)`.
 - **A3.** A request that does not fit in the current chunk starts another
   chunk. Earlier pointers stay valid.
@@ -70,7 +78,8 @@ and behavior it does not.
 
 - **R1.** A local use is `RESOLVE_LOCAL` with the slot resolve assigned.
   Slot 0 is reserved in every scope, so the first user local is slot 1.
-  In a function or method, slot 0 is the callee or receiver.
+  In a function or method, slot 0 is the callee or receiver. See
+  [FAQ.md](FAQ.md#why-is-an-unbound-local-slot--1-instead-of-0).
 - **R2.** A global use is `RESOLVE_GLOBAL`, and `index` is
   `RESOLVE_INDEX_NONE`.
 - **R3.** A use of an enclosing local is `RESOLVE_UPVALUE`. The index
@@ -101,7 +110,8 @@ and behavior it does not.
 ## Emit and compile limits
 
 - **E1.** Leaving a scope emits `OP_CLOSE_UPVALUE` for a captured local
-  and `OP_POP` for an uncaptured local.
+  and `OP_POP` for an uncaptured local. Resolve owns that flag; see
+  [DESIGN.md](DESIGN.md#why-two-passes).
 - **E2.** `obj.method(args)` emits `OP_INVOKE`. `super.method(args)`
   emits `OP_SUPER_INVOKE`. Any other call emits `OP_CALL`.
 - **E3.** A method or a bound method called through `OP_GET_PROPERTY`
@@ -213,7 +223,7 @@ and behavior it does not.
   `VM`.
 - **D5.** Smoke tests compare stdout and require a zero exit. Unit
   error tests check `InterpretResult`. Benchmarks are not part of
-  `meson test`.
+  `meson test`. See [TESTING.md](TESTING.md).
 
 ## Groups
 
@@ -366,9 +376,9 @@ mention `super`.
 | `init` reaches the end of the body | return slot 0 |
 | Other function reaches the end of the body | return `nil` |
 
-The current suite does not disassemble chunks. Until it does, check the
-observable result: an escaped closure still sees the closed value, and
-`obj.method()` and `var m = obj.method; m()` both bind `this`.
+The suite checks the observable result rather than a disassembly: an
+escaped closure still sees the closed value, and `obj.method()` and
+`var m = obj.method; m()` both bind `this`.
 
 **G8. `+` and comparison.** The `+` table has number, string, and other
 on each side. Only number-number and string-string succeed. Comparison

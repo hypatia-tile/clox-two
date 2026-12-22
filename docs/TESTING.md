@@ -1,8 +1,7 @@
 # Testing and benchmarks
 
-The viewpoints, groups, and techniques are listed in
-[TEST_PLAN.md](TEST_PLAN.md). This file describes how the current suite
-runs.
+What to check is in [TEST_PLAN.md](TEST_PLAN.md). This file describes
+how the suite runs and which harness a new check uses.
 
 ## Unit tests
 
@@ -93,5 +92,7 @@ Benchmarks are **not** part of CI. They stay local / manual (`meson test --bench
 1. Keep `meson test` green on every commit when practical.
 2. When changing semantics, update smoke `.expected` in the **same** commit.
 3. Prefer adding a regression test that would have caught the bug before the fix.
+   If the observation is missing from [TEST_PLAN.md](TEST_PLAN.md), add the
+   viewpoint there in the same change.
 4. Benchmarks are **not** Meson tests (they are `benchmark()`); they do not
    fail the default `meson test` run.

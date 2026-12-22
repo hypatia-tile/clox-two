@@ -51,7 +51,7 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 | `tests/unit/` | Small C harnesses linked to `libclox` |
 | `tests/smoke/` | End-to-end `.lox` scripts vs `.expected` output |
 | `bench/` | Workloads + in-process `bench_runner` (`meson benchmark`) |
-| `docs/` | Design notes, FAQ, testing guide (English) |
+| `docs/` | Design notes, FAQ, testing guide, and test plan (English) |
 | `AGENTS.md` | Contributor / agent conventions |
 
 ## Pipeline
@@ -76,7 +76,8 @@ meson test -C build --benchmark
 # or: ./build/bench_runner --repeat 5 bench/fib.lox
 ```
 
-Details: [docs/TESTING.md](docs/TESTING.md).
+Details: [docs/TESTING.md](docs/TESTING.md). What the suite checks:
+[docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
 CI (`.github/workflows/ci.yml`) builds with the Nix flake and runs
 `meson test` on `main` and pull requests when code, tests, or the

@@ -238,8 +238,5 @@ Why the heap calls back instead of knowing `VM`: see
 - **Unit**: small C programs under `tests/unit/` linked against `libclox`.
 - **Smoke**: Lox scripts under `tests/smoke/` compared to expected stdout.
 
-```bash
-nix develop -c meson setup build
-nix develop -c meson compile -C build
-nix develop -c meson test -C build
-```
+How to run the suite is in [TESTING.md](TESTING.md). The observations
+those tests check are in [TEST_PLAN.md](TEST_PLAN.md).
