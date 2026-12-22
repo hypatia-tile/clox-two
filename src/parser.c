@@ -6,6 +6,7 @@
 
 typedef struct {
   Scanner scanner;
+  Arena* arena;
   Token current;
   Token previous;
   bool had_error;
@@ -102,7 +103,7 @@ static ParseRule* get_rule(TokenType type);
 
 static Expr* literal_expr(Parser* parser, bool can_assign) {
   (void)can_assign;
-  Expr* expr = ast_new_expr(EXPR_LITERAL, parser->previous.line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_LITERAL, parser->previous.line);
   switch (parser->previous.type) {
     case TOKEN_FALSE:
       expr->as.literal.kind = LIT_BOOL;
@@ -136,7 +137,8 @@ static Expr* literal_expr(Parser* parser, bool can_assign) {
 
 static Expr* grouping(Parser* parser, bool can_assign) {
   (void)can_assign;
-  Expr* expr = ast_new_expr(EXPR_GROUPING, parser->previous.line);
+  Expr* expr =
+      ast_new_expr(parser->arena, EXPR_GROUPING, parser->previous.line);
   expr->as.grouping.expression = expression(parser);
   consume(parser, TOKEN_RIGHT_PAREN, "Expect ')' after expression.");
   return expr;
@@ -147,7 +149,7 @@ static Expr* unary(Parser* parser, bool can_assign) {
   TokenType op = parser->previous.type;
   int line = parser->previous.line;
   Expr* right = parse_precedence(parser, PREC_UNARY);
-  Expr* expr = ast_new_expr(EXPR_UNARY, line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_UNARY, line);
   expr->as.unary.op = op;
   expr->as.unary.right = right;
   return expr;
@@ -159,7 +161,7 @@ static Expr* binary(Parser* parser, Expr* left, bool can_assign) {
   int line = parser->previous.line;
   ParseRule* rule = get_rule(op);
   Expr* right = parse_precedence(parser, (Precedence)(rule->precedence + 1));
-  Expr* expr = ast_new_expr(EXPR_BINARY, left->line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_BINARY, left->line);
   expr->as.binary.left = left;
   expr->as.binary.op = op;
   expr->as.binary.right = right;
@@ -169,7 +171,7 @@ static Expr* binary(Parser* parser, Expr* left, bool can_assign) {
 
 static Expr* and_(Parser* parser, Expr* left, bool can_assign) {
   (void)can_assign;
-  Expr* expr = ast_new_expr(EXPR_LOGICAL, left->line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_LOGICAL, left->line);
   expr->as.logical.left = left;
   expr->as.logical.op = TOKEN_AND;
   expr->as.logical.right = parse_precedence(parser, PREC_AND);
@@ -178,7 +180,7 @@ static Expr* and_(Parser* parser, Expr* left, bool can_assign) {
 
 static Expr* or_(Parser* parser, Expr* left, bool can_assign) {
   (void)can_assign;
-  Expr* expr = ast_new_expr(EXPR_LOGICAL, left->line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_LOGICAL, left->line);
   expr->as.logical.left = left;
   expr->as.logical.op = TOKEN_OR;
   expr->as.logical.right = parse_precedence(parser, PREC_OR);
@@ -198,7 +200,7 @@ static Expr* call_finish(Parser* parser, Expr* callee) {
       if (arg_capacity < arg_count + 1) {
         int old = arg_capacity;
         arg_capacity = GROW_CAPACITY(old);
-        args = AST_GROW_ARRAY(Expr*, args, old, arg_capacity);
+        args = AST_GROW_ARRAY(parser->arena, Expr*, args, old, arg_capacity);
       }
       args[arg_count++] = expression(parser);
     } while (match(parser, TOKEN_COMMA));
@@ -208,10 +210,10 @@ static Expr* call_finish(Parser* parser, Expr* callee) {
 
   // Shrink to exact size for simpler ownership.
   if (arg_capacity != arg_count) {
-    args = AST_GROW_ARRAY(Expr*, args, arg_capacity, arg_count);
+    args = AST_GROW_ARRAY(parser->arena, Expr*, args, arg_capacity, arg_count);
   }
 
-  Expr* expr = ast_new_expr(EXPR_CALL, callee->line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_CALL, callee->line);
   expr->as.call.callee = callee;
   expr->as.call.args = args;
   expr->as.call.arg_count = arg_count;
@@ -224,14 +226,14 @@ static Expr* dot(Parser* parser, Expr* left, bool can_assign) {
 
   if (can_assign && match(parser, TOKEN_EQUAL)) {
     Expr* value = expression(parser);
-    Expr* expr = ast_new_expr(EXPR_SET, left->line);
+    Expr* expr = ast_new_expr(parser->arena, EXPR_SET, left->line);
     expr->as.set.object = left;
     expr->as.set.name = name;
     expr->as.set.value = value;
     return expr;
   }
 
-  Expr* expr = ast_new_expr(EXPR_GET, left->line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_GET, left->line);
   expr->as.get.object = left;
   expr->as.get.name = name;
   return expr;
@@ -246,20 +248,20 @@ static Expr* variable(Parser* parser, bool can_assign) {
   Token name = parser->previous;
   if (can_assign && match(parser, TOKEN_EQUAL)) {
     Expr* value = expression(parser);
-    Expr* expr = ast_new_expr(EXPR_ASSIGN, name.line);
+    Expr* expr = ast_new_expr(parser->arena, EXPR_ASSIGN, name.line);
     expr->as.assign.name = name;
     expr->as.assign.value = value;
     return expr;
   }
 
-  Expr* expr = ast_new_expr(EXPR_VARIABLE, name.line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_VARIABLE, name.line);
   expr->as.variable.name = name;
   return expr;
 }
 
 static Expr* this_(Parser* parser, bool can_assign) {
   (void)can_assign;
-  Expr* expr = ast_new_expr(EXPR_THIS, parser->previous.line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_THIS, parser->previous.line);
   expr->as.this_.keyword = parser->previous;
   return expr;
 }
@@ -270,7 +272,7 @@ static Expr* super_(Parser* parser, bool can_assign) {
   consume(parser, TOKEN_DOT, "Expect '.' after 'super'.");
   consume(parser, TOKEN_IDENTIFIER, "Expect superclass method name.");
   Token method = parser->previous;
-  Expr* expr = ast_new_expr(EXPR_SUPER, keyword.line);
+  Expr* expr = ast_new_expr(parser->arena, EXPR_SUPER, keyword.line);
   expr->as.super_.keyword = keyword;
   expr->as.super_.method = method;
   return expr;
@@ -328,7 +330,7 @@ static Expr* parse_precedence(Parser* parser, Precedence precedence) {
   PrefixParseFn prefix_rule = get_rule(parser->previous.type)->prefix;
   if (prefix_rule == nullptr) {
     error(parser, "Expect expression.");
-    return ast_new_expr(EXPR_LITERAL, parser->previous.line);
+    return ast_new_expr(parser->arena, EXPR_LITERAL, parser->previous.line);
   }
 
   bool can_assign = precedence <= PREC_ASSIGNMENT;
@@ -383,7 +385,8 @@ static Stmt* block_statement(Parser* parser) {
     if (capacity < count + 1) {
       int old = capacity;
       capacity = GROW_CAPACITY(old);
-      statements = AST_GROW_ARRAY(Stmt*, statements, old, capacity);
+      statements =
+          AST_GROW_ARRAY(parser->arena, Stmt*, statements, old, capacity);
     }
     statements[count++] = declaration(parser);
   }
@@ -391,10 +394,11 @@ static Stmt* block_statement(Parser* parser) {
   consume(parser, TOKEN_RIGHT_BRACE, "Expect '}' after block.");
 
   if (capacity != count) {
-    statements = AST_GROW_ARRAY(Stmt*, statements, capacity, count);
+    statements =
+        AST_GROW_ARRAY(parser->arena, Stmt*, statements, capacity, count);
   }
 
-  Stmt* stmt = ast_new_stmt(STMT_BLOCK, parser->previous.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_BLOCK, parser->previous.line);
   stmt->as.block.statements = statements;
   stmt->as.block.count = count;
   return stmt;
@@ -403,7 +407,7 @@ static Stmt* block_statement(Parser* parser) {
 static Stmt* print_statement(Parser* parser) {
   Expr* value = expression(parser);
   consume(parser, TOKEN_SEMICOLON, "Expect ';' after value.");
-  Stmt* stmt = ast_new_stmt(STMT_PRINT, parser->previous.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_PRINT, parser->previous.line);
   stmt->as.print.expression = value;
   return stmt;
 }
@@ -411,7 +415,7 @@ static Stmt* print_statement(Parser* parser) {
 static Stmt* expression_statement(Parser* parser) {
   Expr* expr = expression(parser);
   consume(parser, TOKEN_SEMICOLON, "Expect ';' after expression.");
-  Stmt* stmt = ast_new_stmt(STMT_EXPRESSION, expr->line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_EXPRESSION, expr->line);
   stmt->as.expression.expression = expr;
   return stmt;
 }
@@ -427,7 +431,7 @@ static Stmt* if_statement(Parser* parser) {
     else_branch = statement(parser);
   }
 
-  Stmt* stmt = ast_new_stmt(STMT_IF, condition->line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_IF, condition->line);
   stmt->as.if_.condition = condition;
   stmt->as.if_.then_branch = then_branch;
   stmt->as.if_.else_branch = else_branch;
@@ -441,7 +445,7 @@ static Stmt* return_statement(Parser* parser) {
     value = expression(parser);
   }
   consume(parser, TOKEN_SEMICOLON, "Expect ';' after return value.");
-  Stmt* stmt = ast_new_stmt(STMT_RETURN, keyword.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_RETURN, keyword.line);
   stmt->as.return_.keyword = keyword;
   stmt->as.return_.value = value;
   return stmt;
@@ -453,7 +457,7 @@ static Stmt* while_statement(Parser* parser) {
   consume(parser, TOKEN_RIGHT_PAREN, "Expect ')' after condition.");
   Stmt* body = statement(parser);
 
-  Stmt* stmt = ast_new_stmt(STMT_WHILE, condition->line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_WHILE, condition->line);
   stmt->as.while_.condition = condition;
   stmt->as.while_.body = body;
   return stmt;
@@ -475,7 +479,7 @@ static Stmt* for_statement(Parser* parser) {
       init = expression(parser);
     }
     consume(parser, TOKEN_SEMICOLON, "Expect ';' after variable declaration.");
-    initializer = ast_new_stmt(STMT_VAR, name.line);
+    initializer = ast_new_stmt(parser->arena, STMT_VAR, name.line);
     initializer->as.var.name = name;
     initializer->as.var.initializer = init;
   } else {
@@ -497,34 +501,35 @@ static Stmt* for_statement(Parser* parser) {
   Stmt* body = statement(parser);
 
   if (increment != nullptr) {
-    Stmt* incr_stmt = ast_new_stmt(STMT_EXPRESSION, increment->line);
+    Stmt* incr_stmt =
+        ast_new_stmt(parser->arena, STMT_EXPRESSION, increment->line);
     incr_stmt->as.expression.expression = increment;
 
-    Stmt** stmts = AST_ALLOCATE(Stmt*, 2);
+    Stmt** stmts = AST_ALLOCATE(parser->arena, Stmt*, 2);
     stmts[0] = body;
     stmts[1] = incr_stmt;
-    Stmt* block = ast_new_stmt(STMT_BLOCK, body->line);
+    Stmt* block = ast_new_stmt(parser->arena, STMT_BLOCK, body->line);
     block->as.block.statements = stmts;
     block->as.block.count = 2;
     body = block;
   }
 
   if (condition == nullptr) {
-    condition = ast_new_expr(EXPR_LITERAL, body->line);
+    condition = ast_new_expr(parser->arena, EXPR_LITERAL, body->line);
     condition->as.literal.kind = LIT_BOOL;
     condition->as.literal.as.boolean = true;
   }
 
-  Stmt* while_stmt = ast_new_stmt(STMT_WHILE, body->line);
+  Stmt* while_stmt = ast_new_stmt(parser->arena, STMT_WHILE, body->line);
   while_stmt->as.while_.condition = condition;
   while_stmt->as.while_.body = body;
   body = while_stmt;
 
   if (initializer != nullptr) {
-    Stmt** stmts = AST_ALLOCATE(Stmt*, 2);
+    Stmt** stmts = AST_ALLOCATE(parser->arena, Stmt*, 2);
     stmts[0] = initializer;
     stmts[1] = body;
-    Stmt* block = ast_new_stmt(STMT_BLOCK, initializer->line);
+    Stmt* block = ast_new_stmt(parser->arena, STMT_BLOCK, initializer->line);
     block->as.block.statements = stmts;
     block->as.block.count = 2;
     body = block;
@@ -565,7 +570,7 @@ static Stmt* var_declaration(Parser* parser) {
   }
   consume(parser, TOKEN_SEMICOLON, "Expect ';' after variable declaration.");
 
-  Stmt* stmt = ast_new_stmt(STMT_VAR, name.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_VAR, name.line);
   stmt->as.var.name = name;
   stmt->as.var.initializer = initializer;
   return stmt;
@@ -586,7 +591,8 @@ static Stmt* function_body(Parser* parser, Token name, const char* kind) {
       if (param_capacity < param_count + 1) {
         int old = param_capacity;
         param_capacity = GROW_CAPACITY(old);
-        params = AST_GROW_ARRAY(Token, params, old, param_capacity);
+        params =
+            AST_GROW_ARRAY(parser->arena, Token, params, old, param_capacity);
       }
       consume(parser, TOKEN_IDENTIFIER, "Expect parameter name.");
       params[param_count++] = parser->previous;
@@ -598,19 +604,20 @@ static Stmt* function_body(Parser* parser, Token name, const char* kind) {
   Stmt* body_block = block_statement(parser);
 
   // Flatten the block into the function node for simpler resolve/emit.
-  Stmt* stmt = ast_new_stmt(STMT_FUNCTION, name.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_FUNCTION, name.line);
   stmt->as.function.name = name;
   if (param_capacity != param_count) {
-    params = AST_GROW_ARRAY(Token, params, param_capacity, param_count);
+    params = AST_GROW_ARRAY(parser->arena, Token, params, param_capacity,
+                            param_count);
   }
   stmt->as.function.params = params;
   stmt->as.function.param_count = param_count;
   stmt->as.function.body = body_block->as.block.statements;
   stmt->as.function.body_count = body_block->as.block.count;
-  // Steal ownership of the statements array; free the empty block shell.
+  // Steal the statements array. The empty block shell stays in the arena
+  // until ast_free_program.
   body_block->as.block.statements = nullptr;
   body_block->as.block.count = 0;
-  AST_FREE(Stmt, body_block);
 
   (void)kind;
   return stmt;
@@ -629,7 +636,8 @@ static Stmt* class_declaration(Parser* parser) {
   Expr* superclass = nullptr;
   if (match(parser, TOKEN_LESS)) {
     consume(parser, TOKEN_IDENTIFIER, "Expect superclass name.");
-    superclass = ast_new_expr(EXPR_VARIABLE, parser->previous.line);
+    superclass =
+        ast_new_expr(parser->arena, EXPR_VARIABLE, parser->previous.line);
     superclass->as.variable.name = parser->previous;
   }
 
@@ -647,7 +655,8 @@ static Stmt* class_declaration(Parser* parser) {
     if (method_capacity < method_count + 1) {
       int old = method_capacity;
       method_capacity = GROW_CAPACITY(old);
-      methods = AST_GROW_ARRAY(Stmt*, methods, old, method_capacity);
+      methods =
+          AST_GROW_ARRAY(parser->arena, Stmt*, methods, old, method_capacity);
     }
     methods[method_count++] = method;
   }
@@ -655,10 +664,11 @@ static Stmt* class_declaration(Parser* parser) {
   consume(parser, TOKEN_RIGHT_BRACE, "Expect '}' after class body.");
 
   if (method_capacity != method_count) {
-    methods = AST_GROW_ARRAY(Stmt*, methods, method_capacity, method_count);
+    methods = AST_GROW_ARRAY(parser->arena, Stmt*, methods, method_capacity,
+                             method_count);
   }
 
-  Stmt* stmt = ast_new_stmt(STMT_CLASS, name.line);
+  Stmt* stmt = ast_new_stmt(parser->arena, STMT_CLASS, name.line);
   stmt->as.class_.name = name;
   stmt->as.class_.superclass = superclass;
   stmt->as.class_.methods = methods;
@@ -690,6 +700,9 @@ bool parse(const char* source, AstProgram* out) {
   init_scanner(&parser.scanner, source);
   advance(&parser);
 
+  arena_destroy(&out->arena);
+  arena_init(&out->arena);
+  parser.arena = &out->arena;
   out->statements = nullptr;
   out->count = 0;
   out->capacity = 0;
@@ -698,8 +711,8 @@ bool parse(const char* source, AstProgram* out) {
     if (out->capacity < out->count + 1) {
       int old = out->capacity;
       out->capacity = GROW_CAPACITY(old);
-      out->statements =
-          AST_GROW_ARRAY(Stmt*, out->statements, old, out->capacity);
+      out->statements = AST_GROW_ARRAY(parser.arena, Stmt*, out->statements,
+                                       old, out->capacity);
     }
     out->statements[out->count++] = declaration(&parser);
   }

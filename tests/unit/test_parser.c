@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 
 #include "parser.h"
@@ -19,6 +20,7 @@ int main(void) {
   Expr* expr = program.statements[0]->as.print.expression;
   expect(expr->type == EXPR_BINARY, "binary");
   expect(expr->as.binary.op == TOKEN_PLUS, "plus");
+  expect(((uintptr_t)expr % alignof(max_align_t)) == 0, "expr aligned");
   ast_free_program(&program);
 
   expect(!parse("print (", &program), "parse fail");
