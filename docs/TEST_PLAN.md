@@ -1,7 +1,8 @@
 # Test plan
 
 This plan lists what clox-two should check. How to run the current suite
-is in [TESTING.md](TESTING.md). Implementation of the missing cases is
+is in [TESTING.md](TESTING.md). The groups below collect viewpoints that
+fail for the same reason. Implementation of the missing cases is
 separate work.
 
 A viewpoint is one thing a test can observe. The list follows the
@@ -213,3 +214,38 @@ and behavior it does not.
 - **D5.** Smoke tests compare stdout and require a zero exit. Unit
   error tests check `InterpretResult`. Benchmarks are not part of
   `meson test`.
+
+## Groups
+
+Each group is one reason a test fails. A viewpoint belongs to the group
+whose observation would catch that failure. Viewpoints stay listed above
+under their pipeline stage.
+
+| Group | What a failure means | Viewpoints |
+| --- | --- | --- |
+| **G1. Tokens** | The scanner produced the wrong token, lexeme, line, or error token. | S1–S12 |
+| **G2. AST shape** | The parser built the wrong node, child order, precedence, or `for` expansion. | P1–P6 |
+| **G3. Parse result** | `parse()` accepted bad source, rejected good source, or left the program unusable. | P7–P12 |
+| **G4. Arena lifetime** | An AST allocation was misaligned, lost, or freed too early. | A1–A6 |
+| **G5. Bindings** | Resolve wrote the wrong kind, slot, upvalue, or capture flag. | R1–R10 |
+| **G6. Resolve errors** | Resolve accepted a program the language rejects, or rejected a valid one. | R11–R16 |
+| **G7. Emitted control** | Emit chose the wrong close, call, or return, or missed a chunk limit. | E1–E6 |
+| **G8. Expression values** | An operator, truthiness rule, or printed value was wrong. | V1–V9 |
+| **G9. Scope and control flow** | A binding, branch, or loop ran in the wrong scope or the wrong order. | F1–F5 |
+| **G10. Calls and closures** | A call, return, capture, or close kept the wrong value. | F6–F14 |
+| **G11. Objects** | A class, instance, method, field, or superclass behaved incorrectly. | C1–C9 |
+| **G12. Runtime failure** | The VM continued after an error, or the error left the VM unusable. | X1–X4 |
+| **G13. Tables and chunks** | A table, intern entry, or chunk array lost or misplaced an entry. | H1–H4, H8 |
+| **G14. Collection** | GC freed a live object or kept an unreachable one. | H5–H7 |
+| **G15. Driver** | The process exit code, REPL state, or test harness disagreed with the run. | D1–D5 |
+
+G5 and G7 are the resolve-to-emit contract: resolve records the binding
+and the capture flag, and emit reads them. A wrong flag can still print
+the right value until a closure escapes, so G5 is checked on the AST and
+G10 is checked by running the program.
+
+G3 and G6 both reject source, at different passes. A parse error must
+not reach resolve. A resolve error must not reach the VM.
+
+G14 depends on G13. A table or intern bug can look like a GC bug, so
+table cases run without collection first.

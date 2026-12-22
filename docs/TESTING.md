@@ -1,7 +1,8 @@
 # Testing and benchmarks
 
-The viewpoints to check are listed in [TEST_PLAN.md](TEST_PLAN.md). This
-file describes how the current suite runs.
+The viewpoints and their groups are listed in
+[TEST_PLAN.md](TEST_PLAN.md). This file describes how the current suite
+runs.
 
 ## Unit tests
 
