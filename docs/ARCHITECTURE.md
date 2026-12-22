@@ -34,7 +34,7 @@ source text
 | `common.h` | Shared includes, `DEBUG_*` toggles, `UINT8_COUNT` |
 | `heap` | Object storage, intern, temp / compile roots, client root marker |
 | `memory` | `reallocate(Heap*, …)`, GC entry points |
-| `ast_alloc` | Non-GC `malloc` helpers for AST / parse-time arrays |
+| `ast_alloc` | Compile-scoped arena for AST nodes and parse-time arrays |
 | `value` / `object` | Runtime values and heap objects (`new_*(Heap*, …)`) |
 | `table` | Open-addressed hash map (strings → values / intern) |
 | `chunk` | Bytecode + constant pool + line info |
@@ -55,6 +55,7 @@ file-scope globals (see `docs/FAQ.md`). Headers forward-declare `Heap` and
 | Type | Owns | Takes |
 |------|------|-------|
 | `Heap` (embedded in `VM`) | every `Obj*`, intern table, allocation, GC storage, temp / compile roots | — |
+| `AstProgram` | AST nodes and arrays, via its arena | — |
 | `Compiler` (stack, one `compile()`) | emit nest (`EmitFun*`), emit errors | `Heap*` only |
 | `VM` | stack, frames, `globals`, `init_string`, open upvalues | its `Heap` |
 

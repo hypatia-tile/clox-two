@@ -1,6 +1,7 @@
 #ifndef CLOX_AST_H
 #define CLOX_AST_H
 
+#include "ast_alloc.h"
 #include "common.h"
 #include "scanner.h"
 
@@ -217,15 +218,14 @@ struct Stmt {
 };
 
 typedef struct {
+  Arena arena;
   Stmt** statements;
   int count;
   int capacity;
 } AstProgram;
 
-Expr* ast_new_expr(ExprType type, int line);
-Stmt* ast_new_stmt(StmtType type, int line);
-void ast_free_expr(Expr* expr);
-void ast_free_stmt(Stmt* stmt);
+Expr* ast_new_expr(Arena* arena, ExprType type, int line);
+Stmt* ast_new_stmt(Arena* arena, StmtType type, int line);
 void ast_free_program(AstProgram* program);
 
 #endif // CLOX_AST_H
