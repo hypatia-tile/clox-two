@@ -40,6 +40,13 @@ same tree, writes opcodes from those annotations, and at scope exit emits
 references inside a function body are naturally fine because names are
 resolved on a complete tree.
 
+The AST is a pointer tree. `binary()` keeps the already-parsed left
+operand, parses the right operand, then allocates the parent and stores
+both child pointers. `a + b + c` therefore becomes `(a + b) + c`. See
+[ARCHITECTURE.md](ARCHITECTURE.md#parse-to-ast) for the parse and memory
+diagrams, and [ARCHITECTURE.md](ARCHITECTURE.md#pratt-parser) for
+precedence and associativity.
+
 Useful background (not assumed knowledge here):
 
 - [Abstract syntax trees](https://en.wikipedia.org/wiki/Abstract_syntax_tree)
@@ -80,8 +87,12 @@ Keep ownership boring so readers can audit leaks by eye:
 - The **compiler** owns the AST for the duration of one `compile()` call,
   then frees it after emission (or on error). `AstProgram` owns a
   compile-scoped arena (`ast_alloc.h`); nodes and arrays come from that
-  arena, not from `reallocate(Heap*, …)`. Resolve annotations stay on the
-  AST nodes.
+  arena, not from `reallocate(Heap*, …)`. Each node is its own
+  allocation, and children are pointers. Growing an array allocates a new
+  block, copies the old contents, and leaves the old block until
+  `arena_destroy`. Resolve annotations stay on the AST nodes.
+  `parse()` expects `*out` to be zero-initialized, or already released
+  with `ast_free_program()`.
 - **Chunks** are owned by `ObjFunction` objects once compilation finishes.
 - Strings are interned in the heap’s string table; equal contents share one
   `ObjString`.

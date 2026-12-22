@@ -53,7 +53,7 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
 ## Code style
 
 - Pass **`Scanner*`** / **`Heap*`** / **`VM*`** explicitly; do not reintroduce program-lifetime globals for them (see FAQ).
-- AST memory is **not** GC-managed; the runtime heap goes through `reallocate(Heap*, …)`.
+- AST memory is **not** GC-managed. `AstProgram` owns a compile-scoped arena; the runtime heap goes through `reallocate(Heap*, …)`.
 - `werror` is on; fix warnings instead of disabling them casually.
 - **Formatting:** [`.clang-format`](.clang-format) is the rule, with no exceptions
   (no hand alignment, no `// clang-format off`). CI fails on any difference
