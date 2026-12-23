@@ -376,11 +376,9 @@ mention `super`.
 | `init` reaches the end of the body | return slot 0 |
 | Other function reaches the end of the body | return `nil` |
 
-The suite does not disassemble chunks. The intended checks are the
-observable results: an escaped closure still sees the closed value,
-`obj.method()` binds `this`, and a planned case
-`var m = obj.method; m()` binds the same instance. The current method
-tests call `obj.method()` directly and do not extract the bound method.
+The suite does not disassemble chunks. It checks the observable results:
+an escaped closure still sees the closed value, `obj.method()` binds
+`this`, and `var m = obj.method; m()` binds the same instance.
 
 **G8. `+` and comparison.** The `+` table has number, string, and other
 on each side. Only number-number and string-string succeed. Comparison

@@ -50,6 +50,7 @@ Exit codes follow the book: `65` compile error, `70` runtime error, `74` I/O.
 | `src/` | Interpreter sources (headers next to `.c` files) |
 | `tests/unit/` | Small C harnesses linked to `libclox` |
 | `tests/smoke/` | End-to-end `.lox` scripts vs `.expected` output |
+| `tests/cli/` | `clox` process exit codes |
 | `bench/` | Workloads + in-process `bench_runner` (`meson benchmark`) |
 | `docs/` | Design notes, FAQ, testing guide, and test plan (English) |
 | `AGENTS.md` | Contributor / agent conventions |

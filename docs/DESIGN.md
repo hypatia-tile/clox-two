@@ -72,7 +72,7 @@ Useful background (not assumed knowledge here):
 | C standard | C99-ish | **C23** (`nullptr`, `typeof` where helpful) |
 | Build | Make | **Meson** |
 | Environment | ad hoc | **Nix flake** |
-| Tests | mostly manual | unit + smoke under Meson |
+| Tests | mostly manual | unit, smoke, and CLI under Meson |
 
 ## Memory ownership (v1 rules)
 
