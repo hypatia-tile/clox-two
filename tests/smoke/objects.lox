@@ -1,0 +1,44 @@
+class Pair {
+  init(a, b) {
+    this.a = a;
+    this.b = b;
+  }
+}
+
+var p = Pair(4, 5);
+print p.a;
+print p.b;
+p.a = 6;
+print p.a;
+
+class Counter {
+  bump() {
+    return "bump";
+  }
+}
+
+var c = Counter();
+var m = c.bump;
+print m();
+print c;
+
+class Animal {
+  speak() {
+    return "animal";
+  }
+  legs() {
+    return 4;
+  }
+}
+
+class Dog < Animal {
+  speak() {
+    return "dog";
+  }
+}
+
+var d = Dog();
+print d.speak();
+print d.legs();
+print Animal;
+print clock() >= 0;

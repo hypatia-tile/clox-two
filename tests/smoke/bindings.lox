@@ -1,0 +1,29 @@
+// Two closures share one local when they are created together.
+fun pair() {
+  var n = 0;
+  fun inc() {
+    n = n + 1;
+  }
+  fun get() {
+    return n;
+  }
+  inc();
+  inc();
+  return get;
+}
+
+var get = pair();
+print get();
+
+fun closed() {
+  var n = 1;
+  fun set() {
+    n = n + 1;
+    return n;
+  }
+  return set;
+}
+
+var set = closed();
+print set();
+print set();
