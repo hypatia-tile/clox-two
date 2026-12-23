@@ -73,7 +73,8 @@ that role.
 The AST lives only for one compile. `AstProgram` owns an arena, and
 `ast_free_program()` destroys that arena. The parser does not need
 `Heap*` or `VM*`. AST nodes and parse-time arrays come from the arena,
-not from `reallocate(Heap*, …)`.
+not from `reallocate(Heap*, …)`. The checks for that arena are in
+[TEST_PLAN.md](TEST_PLAN.md#arena).
 
 ## Why does expression parsing use a Pratt parser?
 
@@ -104,13 +105,15 @@ order are therefore different; see
 `parse()` calls `arena_init()` on `out->arena` and does not inspect a
 previous arena. A zero-initialized `AstProgram`, or one already released
 with `ast_free_program()`, has a null chunk list. Reusing a live program
-without freeing it first leaks the old arena.
+without freeing it first leaks the old arena. The parse and free order
+is a test viewpoint in [TEST_PLAN.md](TEST_PLAN.md#arena).
 
 ## Why is an unbound local slot `-1` instead of `0`?
 
 Slot 0 is reserved for the callee or receiver. `0` is therefore a real
 local slot, so an unbound `LocalBinding` uses `LOCAL_SLOT_NONE` (`-1`).
-A global use leaves `ResolveInfo.index` as `RESOLVE_INDEX_NONE`.
+A global use leaves `ResolveInfo.index` as `RESOLVE_INDEX_NONE`. The
+binding checks are in [TEST_PLAN.md](TEST_PLAN.md#resolve).
 
 ## Why tagged `Value` structs instead of NaN boxing?
 
@@ -147,6 +150,15 @@ When to reconsider a real microbench library: measuring opcode dispatch,
 hash probes, or allocator paths in isolation, with confidence intervals and
 regression detection. Until then, improve the custom runner (steady clock,
 CSV, documented medians) instead of adding a framework.
+
+## Why is the test plan separate from the testing guide?
+
+[TESTING.md](TESTING.md) is the runner: suites, commands, CI, and
+benchmarks. [TEST_PLAN.md](TEST_PLAN.md) is the checklist of
+observations, the groups those observations fall into, and the technique
+that chooses cases. Design reasons stay in [DESIGN.md](DESIGN.md),
+[ARCHITECTURE.md](ARCHITECTURE.md), and this FAQ. The plan links to
+those pages instead of repeating them.
 
 ## Why does the flake pin LLVM 18?
 

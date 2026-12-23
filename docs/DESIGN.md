@@ -108,8 +108,13 @@ Keep ownership boring so readers can audit leaks by eye:
 ## Error handling
 
 - Lexer/parser: report with line number, synchronize at statement boundaries.
-- Resolver: undeclared / self-init / invalid `return` / invalid `this`/`super`.
-- Runtime: `runtimeError` unwinds call frames and returns `INTERPRET_RUNTIME_ERROR`.
+- Resolver: duplicate local, self-init, invalid `return`, invalid
+  `this` / `super`, self-inheritance, and the local and upvalue limits.
+  An undeclared global fails at runtime.
+- Runtime: `runtime_error` unwinds call frames and returns
+  `INTERPRET_RUNTIME_ERROR`.
+
+The cases for each pass are in [TEST_PLAN.md](TEST_PLAN.md).
 
 No `longjmp` in v1. Errors propagate with `bool` / status enums.
 

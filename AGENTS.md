@@ -64,8 +64,10 @@ Do not collapse back into a single-pass parse-and-emit compiler without an expli
   To skip the bulk-format commit in `git blame`:
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - Tests: unit harnesses under `tests/unit/`, Lox smoke scripts under `tests/smoke/`.
-  See [docs/TESTING.md](docs/TESTING.md). Benchmarks live under `bench/` and run via
-  `meson test --benchmark` (they are **not** gated by plain `meson test`).
+  How to run them is in [docs/TESTING.md](docs/TESTING.md). What to check
+  is in [docs/TEST_PLAN.md](docs/TEST_PLAN.md). Benchmarks live under
+  `bench/` and run via `meson test --benchmark` (they are **not** gated
+  by plain `meson test`).
 
 ## PR checklist
 
