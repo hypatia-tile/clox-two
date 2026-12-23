@@ -70,6 +70,7 @@ unit_tests = [
   'test_vm_arith',
   'test_vm_errors',
   'test_vm_lang',
+  'test_gc',
 ]
 
 foreach name : unit_tests
@@ -90,6 +91,15 @@ test(
   args: [clox.full_path(), meson.current_source_dir() / 'tests/smoke'],
   depends: [clox],
   suite: 'smoke',
+)
+
+cli_runner = find_program('tests/cli/run_cli.sh')
+test(
+  'cli',
+  cli_runner,
+  args: [clox.full_path()],
+  depends: [clox],
+  suite: 'cli',
 )
 
 # --- benchmarks (meson benchmark; not part of meson test) ---

@@ -28,6 +28,16 @@ int main(void) {
   expect(chunk.lines[0] == 123, "line");
   expect(chunk.constants.count == 1, "constants");
 
+  for (int i = 0; i < 20; i++) {
+    write_chunk(&vm.heap, &chunk, OP_NIL, 7);
+  }
+  expect(chunk.count == 23, "chunk grew");
+  expect(chunk.code[0] == OP_CONSTANT, "earlier opcode kept");
+  expect(chunk.lines[22] == 7, "grown line");
+  int second = add_constant(&vm.heap, &chunk, NUMBER_VAL(4.5));
+  expect(second == 1, "second constant");
+  expect(chunk.constants.count == 2, "constant grew");
+
   free_chunk(&vm.heap, &chunk);
   free_vm(&vm);
 
