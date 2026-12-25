@@ -30,6 +30,16 @@ meson test -C build --suite smoke
 Add a smoke case when a feature’s **happy-path output** should stay stable
 across refactors.
 
+## CLI tests
+
+`tests/cli/run_cli.sh` runs `clox` and checks the process exit codes for a
+successful file, a compile error, a runtime error, a missing file, and bad
+usage.
+
+```bash
+meson test -C build --suite cli
+```
+
 ## Benchmarks
 
 **Policy:** keep the custom harness for now (see
@@ -82,7 +92,7 @@ runs on pushes to `main` and on pull requests, unless the change is only
 Markdown or files under `docs/`:
 
 1. Enter the flake dev shell (`nix develop`).
-2. `meson setup` / `meson compile` / `meson test` (unit + smoke).
+2. `meson setup` / `meson compile` / `meson test` (unit, smoke, and CLI).
 3. `nix build .#default` for the release package.
 
 Benchmarks are **not** part of CI. They stay local / manual (`meson test --benchmark`).

@@ -151,6 +151,28 @@ hash probes, or allocator paths in isolation, with confidence intervals and
 regression detection. Until then, improve the custom runner (steady clock,
 CSV, documented medians) instead of adding a framework.
 
+## Should tests wait until the interpreter is easier to test?
+
+Write the tests that the current entry points already allow. A test can
+create a fresh `Scanner`, `VM`, and `Heap`, then call `parse()`,
+`resolve()`, `compile()`, or `interpret()`. Those seams are why the
+pointer style exists; see
+[Why pass Scanner, Heap, and VM instead of globals?](#why-pass-scanner-heap-and-vm-instead-of-globals).
+
+Change the implementation for testability only when a check cannot see
+the contract it is meant to pin. Printed output can stay right while
+emit chooses `OP_POP` instead of `OP_CLOSE_UPVALUE`, until a closure
+escapes. The REPL loop lives in `main`, so calling `interpret()` twice
+does not exercise the prompt or a line of input. A narrow entry is
+enough in those cases: let a test read the chunk that `compile()`
+returns, or run the REPL against a `VM*` and an input stream. Keep Lox
+semantics and the two-pass pipeline unchanged.
+
+Some hard cases need no production change. `collect_garbage()` is
+already callable, so a test does not need a lower GC threshold. The
+constant-count and jump-distance limits can be reached by generating
+the source inside the test.
+
 ## Why is the test plan separate from the testing guide?
 
 [TESTING.md](TESTING.md) is the runner: suites, commands, CI, and

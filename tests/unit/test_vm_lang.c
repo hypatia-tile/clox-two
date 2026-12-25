@@ -11,6 +11,8 @@ int main(void) {
 
   expect_ok(&vm, "print \"a\" + \"b\";", "concat");
   expect_ok(&vm, "print true and false or true;", "logical");
+  expect_ok(&vm, "var kept = 1;", "define global");
+  expect_ok(&vm, "print kept;", "repl keeps global");
   expect_ok(&vm,
             "fun f(n) { if (n == 0) return 1; return n * f(n - 1); } "
             "print f(5);",
